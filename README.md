@@ -10,7 +10,7 @@ Status: **M1 done.** It boots to a shell on the UART and returns to stock by its
 | Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **5.04 MB**, initramfs included |
 | Kernel start → userspace | ~33 s (to graphical) | **0.83 s** |
 | RAM used after boot | ~470 MiB (with services) | **26 MB** |
-| Kernel config | 1725 `=y` / 700 `=m`, debug on | `allnoconfig` + [41 symbols](kernel/rv2.config) + [1 patch](kernel/patches), no modules |
+| Kernel config | 1725 `=y` / 700 `=m`, debug on | `allnoconfig` + [39 symbols](kernel/rv2.config) + [1 patch](kernel/patches), no modules |
 | Build | on-board, ~hours | in a container, ~2 min clean, reproducible sha256 |
 
 ## Quick start

@@ -22,7 +22,7 @@ Source: `../orangepi-rv2` reports.
 
 ## Milestones
 - [x] **M0 Repo and method.** Docs, ADRs, pinned container, reproducible build.
-- [x] **M1 Minimal boot** (2026-12-05). The kernel (`allnoconfig` + 41 symbols + 1 patch) and a busybox initramfs boot to an interactive UART shell. Boots are one-shot, and the board returns to stock automatically via PMIC reboot.
+- [x] **M1 Minimal boot** (2026-12-05). The kernel (`allnoconfig` + 39 symbols + 1 patch) and a busybox initramfs boot to an interactive UART shell. Boots are one-shot, and the board returns to stock automatically via PMIC reboot.
   - `Image` **5.04 MB**, with the initramfs included (stock: 34.5 + 22.8 MB). Builds are byte-reproducible.
   - Kernel start → userspace ready: **0.83 s** (stock: about 33 s to graphical).
   - RAM used: **26.3 MB** (MemTotal − MemAvailable).
