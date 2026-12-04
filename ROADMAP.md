@@ -24,7 +24,8 @@ Source: `../orangepi-rv2` reports.
 - [x] **M0 Repo and method.** Docs, ADRs, pinned container, reproducible build.
 - [ ] **M1 Minimal boot.** Kernel (`allnoconfig` + fragment) and a busybox initramfs boot to a UART shell, with one-shot boot and automatic return to stock.
   - Done: build, 4.96 MB `Image`, two clean builds give an identical sha256.
-  - Next: first hardware boot. Measure "Starting kernel" → `PO-READY`, `MemTotal`/`MemAvailable`, and whether reboot (PMIC) and the WDT fallback work.
+  - Boot 3 (2026-12-05): userspace up **0.78 s** after kernel start, **26 MB** RAM used (MemTotal − MemAvailable). Remaining: garbled tty (PDMA bus error) and no restart handler.
+  - Next: re-test after fixes. Measure "Starting kernel" → `PO-READY`, `MemTotal`/`MemAvailable`, and whether reboot (PMIC) and the WDT fallback work.
 - [ ] **M2 Base platform.**
   - Watchdog driver (fixing the `reboot_lock` init bug), cpufreq + schedutil, cpuidle (`RISCV_SBI_CPUIDLE` + DT idle states), thermal.
   - Measure idle temperature, IRQ/s and wakeups/s against the stock baseline.

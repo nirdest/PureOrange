@@ -15,4 +15,6 @@ log "$(grep -iE 'uart|serial|ttyS' /proc/interrupts | tr -s ' ' | tr '\n' ' ')"
 grep -q po.stay /proc/cmdline || (sleep 90; log "auto reboot"; reboot -f) &
 echo "PO-READY on tty uptime=${up}s"
 log "tty echo returned"
+log "drivers: $(ls /sys/bus/i2c/drivers /sys/bus/platform/drivers | tr '\n' ' ')"
+log "pmic: $(readlink /sys/bus/i2c/devices/8-0041/driver)"
 while :; do sh; done
