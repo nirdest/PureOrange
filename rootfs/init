@@ -1,21 +1,12 @@
 #!/bin/busybox sh
-# PID 1: mount pseudo filesystems, report boot time, keep a shell on the console.
+# PID 1: mount pseudo filesystems, report readiness, keep a shell on the console.
 /bin/busybox mount -t devtmpfs dev /dev
-# /dev/kmsg goes out through the kernel console, which works even if the tty path does not.
-log() { echo "PO: $*" > /dev/kmsg; }
-log "init started"
 /bin/busybox --install -s /bin
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 read up _ < /proc/uptime
-log "PO-READY uptime=${up}s"
-log "$(grep -E 'MemTotal|MemFree|MemAvailable' /proc/meminfo | tr -s ' ' | tr '\n' ' ')"
-log "$(grep -iE 'uart|serial|ttyS' /proc/interrupts | tr -s ' ' | tr '\n' ' ')"
-# Experimental boots must come back on their own: no working watchdog yet (ADR 0002).
-grep -q po.stay /proc/cmdline || (sleep 90; log "auto reboot"; reboot -f) &
-echo "PO-READY on tty uptime=${up}s"
-log "tty echo returned"
-log "drivers: $(ls /sys/bus/i2c/drivers /sys/bus/platform/drivers | tr '\n' ' ')"
-log "pmic: $(readlink /sys/bus/i2c/devices/8-0041/driver) waiting_for_supplier=$(cat /sys/bus/i2c/devices/8-0041/waiting_for_supplier 2>&1)"
-for l in /sys/class/devlink/*8-0041*; do log "devlink ${l##*/} $(cat $l/status)"; done
-while :; do sh; done
+# /dev/kmsg: lands in dmesg and on the console even if the tty path breaks
+echo "PO-READY uptime=${up}s" > /dev/kmsg
+# Experimental boots return to stock on their own (PMIC restart); po.stay keeps them up.
+grep -q po.stay /proc/cmdline || (sleep 90; echo "PO: auto reboot" > /dev/kmsg; reboot -f) &
+while :; do setsid cttyhack sh; done

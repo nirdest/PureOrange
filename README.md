@@ -3,12 +3,14 @@
 A minimal, declarative, reproducible, immutable Linux OS. It is built from `allnoconfig` up: each feature is added only when a measurement justifies it.
 First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM).
 
-Status: **M1, the first bootable image.** The image is built and byte-reproducible. It has not been booted on hardware yet: see [ROADMAP.md](ROADMAP.md).
+Status: **M1 done.** It boots to a shell on the UART and returns to stock by itself. Next is M2 (cpufreq, cpuidle, thermal, watchdog); see [ROADMAP.md](ROADMAP.md).
 
 | | stock Orange Pi Ubuntu | PureOrange M1 |
 |---|---|---|
-| Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **4.96 MB**, initramfs included |
-| Kernel config | 1725 `=y` / 700 `=m`, debug on | `allnoconfig` + [35 symbols](kernel/rv2.config), no modules |
+| Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **5.04 MB**, initramfs included |
+| Kernel start → userspace | ~33 s (to graphical) | **0.83 s** |
+| RAM used after boot | ~470 MiB (with services) | **26 MB** |
+| Kernel config | 1725 `=y` / 700 `=m`, debug on | `allnoconfig` + [41 symbols](kernel/rv2.config) + [1 patch](kernel/patches), no modules |
 | Build | on-board, ~hours | in a container, ~2 min clean, reproducible sha256 |
 
 ## Quick start

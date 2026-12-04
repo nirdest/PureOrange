@@ -31,3 +31,6 @@
 
 ## Update 2026-12-05 (first boot)
 The fallback assumed above does not exist: 3+ minutes after a hung PureOrange boot, neither of the "60 s with servicing" watchdogs armed by U-Boot reset the board. A failed experiment therefore needs a **manual power-cycle**. Before unattended experiments, M2 must provide a working reset path: the `x1_wdt` driver with a kernel-side open timeout, or a smart plug.
+
+## Update 2026-12-05 (boot 5)
+A working reset path now exists without the watchdog. With I2C, the PMIC MFD and regulators in the kernel, `reboot -f` resets the board through the spm8821 PMIC in about 0.2 s. `/init` reboots experimental boots after 90 s unless `po.stay` is on the command line. An early kernel hang, before `/init`, still needs a manual power-cycle until M2 brings in the watchdog.
