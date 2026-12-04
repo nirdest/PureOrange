@@ -25,7 +25,7 @@ tools/po boot m1                 # one-shot UART boot, measure, return to stock
 
 | path | what |
 |---|---|
-| `kernel/` | pinned kernel source (`source.env`) and the config fragment on top of `allnoconfig` |
+| `kernel/` | pinned kernel source (`source.env`), the config fragment on top of `allnoconfig`, and `patches/` applied to it |
 | `rootfs/` | `/init` and the `gen_init_cpio` list for the built-in initramfs |
 | `board/boot.cmd` | U-Boot commands, typed over UART for a one-shot boot |
 | `build.sh`, `Containerfile` | the whole build, run inside a pinned Debian snapshot container |

@@ -7,9 +7,10 @@ cd "$(dirname "$0")/.."
 IMG=localhost/pureorange-build
 case "${1:-}" in
 image)  podman build -t $IMG -f Containerfile . ;;
+shell)  podman run -it --rm -v "$PWD:/src" -v po-work:/work -w /work/linux $IMG bash ;;
 build)  podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
 deploy) scp out/Image out/rv2.dtb "$PO_SSH:/tmp/"
         ssh "$PO_SSH" 'sudo -n mkdir -p /boot/po && sudo -n mv /tmp/Image /tmp/rv2.dtb /boot/po/ && cd /boot/po && sha256sum Image rv2.dtb' ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
-*)      echo "usage: $0 image|build|deploy|boot [label]" >&2; exit 2 ;;
+*)      echo "usage: $0 image|build|shell|deploy|boot [label]" >&2; exit 2 ;;
 esac

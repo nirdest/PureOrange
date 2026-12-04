@@ -11,6 +11,13 @@ if [ "$(git -C $K rev-parse HEAD 2>/dev/null)" != "$KERNEL_REV" ]; then
 	git -C $K fetch -q --depth 1 "$KERNEL_URL" "$KERNEL_REV"
 	git -C $K -c advice.detachedHead=false checkout -q FETCH_HEAD
 fi
+# Pristine tree + our patches, every build: the repo is the only source of changes.
+git -C $K reset -q --hard "$KERNEL_REV"
+# git am: one commit per patch, so `tools/po shell` + format-patch exports only new work
+for p in /src/kernel/patches/*.patch; do
+	[ -e "$p" ] && git -C $K -c user.name=PureOrange -c user.email=pureorange@localhost \
+		am -q --committer-date-is-author-date "$p"
+done
 
 export ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu-
 export KBUILD_BUILD_TIMESTAMP="@$KERNEL_EPOCH" KBUILD_BUILD_USER=pureorange \

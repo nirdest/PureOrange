@@ -15,10 +15,21 @@ Observe → Hypothesis → Experiment → Measure → Compare → Accept/Rollbac
 - Write an ADR in `docs/adr/` (template: 0001) for each significant decision. Supersede old ADRs; do not edit them.
 - Docs and commit messages are in English. Use imperative mood and conventional prefixes (`kernel:`, `rootfs:`, `tools:`, `docs:`).
 
+## Kernel changes = patches
+The kernel tree is never copied into this repo (ADR 0005). Each change is one patch in `kernel/patches/`, applied in order to the pinned commit on every build.
+```sh
+tools/po shell                         # pristine tree + current patches after the last build
+# edit, then:
+git add -A && git commit -m "subsystem: what and why"
+git format-patch -1 --zero-commit --no-signature -o /src/kernel/patches/
+```
+Name patches `NNNN-...`, one logical change each, with the reason and the measurement in the commit message. Upstream-worthy fixes should be sent upstream.
+
 ## Commands
 ```sh
 tools/po image     # (re)build the pinned build container
 tools/po build     # kernel + initramfs + dtb -> out/, prints sha256
+tools/po shell     # bash in the build container, cwd = kernel tree (/work/linux)
 tools/po deploy    # out/ -> board:/boot/po/
 tools/po boot X    # one-shot boot over UART, probes, back to stock; log in results/uart/
 ```

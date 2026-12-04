@@ -16,5 +16,6 @@ grep -q po.stay /proc/cmdline || (sleep 90; log "auto reboot"; reboot -f) &
 echo "PO-READY on tty uptime=${up}s"
 log "tty echo returned"
 log "drivers: $(ls /sys/bus/i2c/drivers /sys/bus/platform/drivers | tr '\n' ' ')"
-log "pmic: $(readlink /sys/bus/i2c/devices/8-0041/driver)"
+log "pmic: $(readlink /sys/bus/i2c/devices/8-0041/driver) waiting_for_supplier=$(cat /sys/bus/i2c/devices/8-0041/waiting_for_supplier 2>&1)"
+for l in /sys/class/devlink/*8-0041*; do log "devlink ${l##*/} $(cat $l/status)"; done
 while :; do sh; done
