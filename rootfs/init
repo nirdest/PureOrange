@@ -1,9 +1,18 @@
 #!/bin/busybox sh
 # PID 1: mount pseudo filesystems, report boot time, keep a shell on the console.
+/bin/busybox mount -t devtmpfs dev /dev
+# /dev/kmsg goes out through the kernel console, which works even if the tty path does not.
+log() { echo "PO: $*" > /dev/kmsg; }
+log "init started"
 /bin/busybox --install -s /bin
-mount -t devtmpfs dev /dev
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 read up _ < /proc/uptime
-echo "PO-READY uptime=${up}s"
+log "PO-READY uptime=${up}s"
+log "$(grep -E 'MemTotal|MemFree|MemAvailable' /proc/meminfo | tr -s ' ' | tr '\n' ' ')"
+log "$(grep -iE 'uart|serial|ttyS' /proc/interrupts | tr -s ' ' | tr '\n' ' ')"
+# Experimental boots must come back on their own: no working watchdog yet (ADR 0002).
+grep -q po.stay /proc/cmdline || (sleep 90; log "auto reboot"; reboot -f) &
+echo "PO-READY on tty uptime=${up}s"
+log "tty echo returned"
 while :; do sh; done
