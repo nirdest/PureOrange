@@ -1,0 +1,9 @@
+#!/bin/busybox sh
+# PID 1: mount pseudo filesystems, report boot time, keep a shell on the console.
+/bin/busybox --install -s /bin
+mount -t devtmpfs dev /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+read up _ < /proc/uptime
+echo "PO-READY uptime=${up}s"
+while :; do sh; done

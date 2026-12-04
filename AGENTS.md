@@ -1,0 +1,34 @@
+# AGENTS.md — rules for humans and agents working on PureOrange
+
+## Hard safety rules (never break these)
+1. **Never write to SPI-NOR** (`/dev/mtd*`). Never run `saveenv` in U-Boot. The vendor FSBL, OpenSBI and U-Boot stay as shipped.
+2. **Do not modify the stock boot path.** That means `/boot/boot.scr`, `boot.cmd`, `orangepiEnv.txt`, `Image`, `uInitrd` and `dtb/`. Experimental artifacts live only in `/boot/po/` and are booted one-shot over UART (`tools/po boot`).
+3. **Do not touch user data:** `/mnt` (NVMe) holds other projects. The stock Ubuntu, SSH (Tailscale), the UART bridge and the recovery path must keep working after every experiment.
+4. **No secrets or access details in git.** That covers IPs, hostnames, passwords, Wi-Fi credentials and keys. Put them in `local.env` (gitignored); future secrets go through SOPS/age (ROADMAP M5).
+5. **Ask the user before every reboot or power-affecting action** unless they have pre-approved a batch. Warm reboots hang about 1 in 4 times on the stock stack, and only a human can power-cycle the board.
+6. **Never run a second heavy job on the board.** It has no heatsink and reaches 95 °C under `make -j8`. Build on the host, in the container.
+
+## Method
+Observe → Hypothesis → Experiment → Measure → Compare → Accept/Rollback → Commit.
+- Record the baseline first, then change one thing. Append the numbers to `results/measurements.jsonl` and keep the raw logs in `results/uart/`.
+- Every kernel symbol in `kernel/rv2.config` needs a reason, either a comment or an ADR. `build.sh` fails if Kconfig drops one.
+- Write an ADR in `docs/adr/` (template: 0001) for each significant decision. Supersede old ADRs; do not edit them.
+- Docs and commit messages are in English. Use imperative mood and conventional prefixes (`kernel:`, `rootfs:`, `tools:`, `docs:`).
+
+## Commands
+```sh
+tools/po image     # (re)build the pinned build container
+tools/po build     # kernel + initramfs + dtb -> out/, prints sha256
+tools/po deploy    # out/ -> board:/boot/po/
+tools/po boot X    # one-shot boot over UART, probes, back to stock; log in results/uart/
+```
+Reproducibility check: wipe `/work/build` in the `po-work` volume, rebuild, and check that `out/SHA256SUMS` is unchanged.
+
+## Board facts that cost time to learn
+- U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
+- The SD card is `mmc 0:1`. `boot_targets` tries `usb0` first.
+- U-Boot arms two 60 s watchdogs (PMIC and `watchdog@d4080000`) "with servicing".
+- Reset goes through the PMIC (spm8821 on I2C, `MFD_KY_PMIC`). OpenSBI 1.3 has no SRST.
+- The UART driver is `SERIAL_PXA_KY_X1` (`ky,pxa-uart`) and pinctrl is `pinconf-single-aib` (`PINCTRL_SINGLE`).
+- Network: both GbE ports have no cable. Uplink is a USB Wi-Fi dongle (MT7601U), so SSH in PureOrange needs either a cable or Wi-Fi.
+- Prior research (Russian): `../orangepi-rv2/` (reports, `experiments/LOG.md`, `HANDOFF.md`).

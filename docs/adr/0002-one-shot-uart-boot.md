@@ -1,0 +1,30 @@
+# 0002. Boot experimental images one-shot over UART, never touch the stock boot path
+
+- Status: accepted
+- Date: 2026-12-05
+
+## Context
+- The board must keep its vendor SPI-NOR firmware, its stock Ubuntu boot and a recovery path.
+- Warm reboots hang about 1 in 4 times on the stock stack, and nobody can power-cycle the board remotely.
+- Rejected options:
+  - Editing `/boot/boot.cmd` (the earlier `${kdir}` plan). Package updates and initramfs hooks can rewrite it, and one bad edit makes the stock OS unbootable.
+  - `saveenv`. It writes to the stock environment.
+  - kexec. The stock kernel has no kexec.
+  - Tryboot via U-Boot `ext4write`. It writes to the root filesystem from a 2022 vendor U-Boot, which risks corrupting the stock rootfs.
+
+## Decision
+- Experimental artifacts live only in `/boot/po/`.
+- `tools/uart.py` does the following:
+  1. triggers a normal reboot;
+  2. interrupts autoboot with the stop string `s` (3 s window) through the ESP32 UART bridge;
+  3. types `board/boot.cmd` (`load` + `booti`) at the prompt.
+- Nothing is saved. Any reset (`reboot -f` through the PMIC, the watchdog U-Boot arms, or a power-cycle) returns to the untouched default boot.
+
+## Consequences
+- Rollback is automatic and costs nothing. The stock path cannot be damaged by an experiment.
+- Each experiment needs the UART bridge and one reboot.
+- Unattended boots from Git (M4/M5) will need a persistent slot selector. That gets its own ADR.
+
+## Evidence
+- Vendor U-Boot strings show `AUTOBOOT_KEYED` with stop string `s`, `Autoboot in 3 seconds`, the `ext4write` command, and `boot_targets=usb0 mmc0 ...` (read from `/dev/mtd5` and `/dev/mtd3`, read-only).
+- Stock config: `# CONFIG_KEXEC is not set`.

@@ -1,0 +1,13 @@
+# Pinned build environment: base image by digest, packages from a fixed
+# snapshot.debian.org date. Same image on a laptop and in CI. See ADR 0004.
+FROM docker.io/library/debian:trixie-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b
+ARG SNAPSHOT=20261201T000000Z
+RUN rm -f /etc/apt/sources.list.d/* \
+ && echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/${SNAPSHOT} trixie main" > /etc/apt/sources.list \
+ && dpkg --add-architecture riscv64 \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      gcc libc6-dev make bc bison flex git ca-certificates gcc-riscv64-linux-gnu \
+ && cd /tmp && apt-get download busybox-static:riscv64 \
+ && dpkg-deb -x busybox-static_*_riscv64.deb /opt/rv \
+ && rm -rf /var/lib/apt/lists/* /tmp/*

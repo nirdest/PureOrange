@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""One-shot boot of out/ via the UART bridge, with a timestamped log.
+
+Flow: reboot stock OS over ssh -> spam the U-Boot stop string -> type
+board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
+(if that fails the 60 s watchdog armed by U-Boot is the fallback) -> wait for
+stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
+
+usage: tools/po boot [label]     env: PO_SSH, PO_UART (from local.env)
+"""
+import os, socket, subprocess, sys, time
+
+PROBES = ["uname -a", "cat /proc/meminfo | head -5", "cat /proc/uptime",
+          "cat /sys/class/thermal/thermal_zone*/temp", "dmesg | tail -3"]
+STOP = b"s"                                   # CONFIG_AUTOBOOT_STOP_STR on the vendor U-Boot
+
+
+class Uart:
+    def __init__(self, addr, log):
+        host, port = addr.rsplit(":", 1)
+        self.s = socket.create_connection((host, int(port)), timeout=0.05)
+        self.t0, self.buf, self.log = time.monotonic(), b"", open(log, "w")
+
+    def pump(self):
+        try:
+            d = self.s.recv(4096)
+        except socket.timeout:
+            return
+        if d:
+            self.buf += d
+            self.log.write(f"[{time.monotonic() - self.t0:8.3f}] {d.decode(errors='replace')!r}\n")
+            self.log.flush()
+
+    def wait(self, pat, timeout, poke=None):
+        """Read until pat appears after the current mark; return elapsed host time or None."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if poke:
+                self.s.sendall(poke)
+            self.pump()
+            i = self.buf.find(pat, self.mark)
+            if i >= 0:
+                self.mark = i + len(pat)
+                return time.monotonic() - self.t0
+        return None
+
+    def send(self, line):
+        self.s.sendall(line.encode() + b"\r")
+
+    mark = 0
+
+
+def main():
+    label = sys.argv[1] if len(sys.argv) > 1 else "boot"
+    os.makedirs("results/uart", exist_ok=True)
+    log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-{label}.log"
+    u = Uart(os.environ["PO_UART"], log)
+    subprocess.Popen(["ssh", os.environ["PO_SSH"], "sudo -n systemctl reboot"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    t = {}
+    t["spl"] = u.wait(b"U-Boot SPL", 180)
+    t["autoboot"] = u.wait(b"Autoboot in", 30)
+    t["prompt"] = u.wait(b"=> ", 10, poke=STOP)
+    assert t["prompt"], f"no U-Boot prompt; see {log}"
+    time.sleep(0.3)
+    for line in open("board/boot.cmd"):
+        line = line.strip()
+        if line and not line.startswith("#"):
+            u.send(line)
+            if not line.startswith("booti"):
+                u.wait(b"=> ", 30)
+    t["kernel"] = u.wait(b"Starting kernel", 30)
+    t["ready"] = u.wait(b"PO-READY", 60)
+    if t["ready"]:
+        for p in PROBES:
+            u.send(p)
+            u.wait(b"# ", 5)
+        u.send("reboot -f")
+    t["back_spl"] = u.wait(b"U-Boot SPL", 120)     # PMIC reboot, else WDT
+    t["back_kernel"] = u.wait(b"Starting kernel", 60)
+    ok = subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], "true"],
+                         stderr=subprocess.DEVNULL) == 0
+    for _ in range(30):                           # stock OS needs ~60 s to ssh
+        if ok:
+            break
+        time.sleep(5)
+        ok = subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], "true"],
+                             stderr=subprocess.DEVNULL) == 0
+    t["stock_ssh"] = ok
+    print(log)
+    print({k: (round(v, 2) if isinstance(v, float) else v) for k, v in t.items()})
+
+
+if __name__ == "__main__":
+    main()

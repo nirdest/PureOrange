@@ -1,0 +1,42 @@
+# Roadmap
+
+Each milestone ends with measurements committed to `results/` and compared to the baseline. Targets are research guides: when one proves unreachable, record the evidence.
+
+## Baseline: stock Orange Pi Ubuntu 24.04, kernel 6.6.63-ky (2026-12-04)
+Source: `../orangepi-rv2` reports.
+- Kernel `Image` 34.5 MB, initrd 22.8 MB, `/lib/modules` 224 MB.
+- Idle at 48–50 °C with governor `performance`, 46 °C with schedutil. IRQs 528–727/s.
+- `systemd-analyze` reports 33 s from kernel start to graphical. A full reboot takes about 65 s. 1 in 4 warm reboots hang.
+- About 470 MiB RAM in use with services. Power not yet measured: the PMIC reads 0 mA, so an external USB-C meter is required.
+
+## Targets
+| Metric | Target | Research goal |
+|---|---|---|
+| Idle RAM | < 100 MB | < 30 MB |
+| Uncompressed kernel | < 10 MB | < 5 MB |
+| Linux start → SSH | < 10 s | |
+| Power | < 2 W | |
+| Idle temperature | < 40 °C (state the ambient) | |
+| Reboots in a row | 100 | |
+| Build | byte-reproducible, no drift | |
+
+## Milestones
+- [x] **M0 Repo and method.** Docs, ADRs, pinned container, reproducible build.
+- [ ] **M1 Minimal boot.** Kernel (`allnoconfig` + fragment) and a busybox initramfs boot to a UART shell, with one-shot boot and automatic return to stock.
+  - Done: build, 4.96 MB `Image`, two clean builds give an identical sha256.
+  - Next: first hardware boot. Measure "Starting kernel" → `PO-READY`, `MemTotal`/`MemAvailable`, and whether reboot (PMIC) and the WDT fallback work.
+- [ ] **M2 Base platform.**
+  - Watchdog driver (fixing the `reboot_lock` init bug), cpufreq + schedutil, cpuidle (`RISCV_SBI_CPUIDLE` + DT idle states), thermal.
+  - Measure idle temperature, IRQ/s and wakeups/s against the stock baseline.
+- [ ] **M3 Connectivity and SSH.** Ethernet (`X1_EMAC`), DHCP (busybox `udhcpc`), dropbear with key-only auth. Measure time to SSH.
+  - Wi-Fi only if a cable is impossible.
+- [ ] **M4 Immutable storage and A/B.** Read-only root (erofs/squashfs) and explicit `/var`. A/B slots with a boot counter and automatic rollback. 100-reboot test harness, which needs a remote power switch.
+- [ ] **M5 GitOps, signing and secrets.**
+  - CI (GitHub Actions) builds, checks reproducibility across hosts (x86_64 CI vs arm64 laptop) and signs releases.
+  - The device pulls, verifies and switches slot, with health-check gating. Secrets go through SOPS/age.
+- [ ] **M6 Observability.** Metrics endpoint, remote logs, health checks. Energy measurements with an external meter.
+- [ ] **Later.**
+  - Mainline kernel (≥ 7.2) once reset, watchdog and USB2 land.
+  - Compressed `Image`, kernel size work below 3 MB.
+  - Other boards and architectures.
+  - Nix if its reproducibility beats the container on cost.

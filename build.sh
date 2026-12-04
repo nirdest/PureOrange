@@ -1,0 +1,33 @@
+#!/bin/sh
+# Build kernel + built-in initramfs + DTB inside the pinned container (Containerfile).
+# Repo is mounted at /src, cache volume at /work. Artifacts land in /src/out.
+set -eu
+. /src/kernel/source.env
+K=/work/linux O=/work/build
+
+# Source is pinned by commit hash: git verifies content, no tarball checksum to babysit.
+if [ "$(git -C $K rev-parse HEAD 2>/dev/null)" != "$KERNEL_REV" ]; then
+	rm -rf $K && git init -q $K
+	git -C $K fetch -q --depth 1 "$KERNEL_URL" "$KERNEL_REV"
+	git -C $K -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+
+export ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu-
+export KBUILD_BUILD_TIMESTAMP="@$KERNEL_EPOCH" KBUILD_BUILD_USER=pureorange \
+	KBUILD_BUILD_HOST=pureorange KBUILD_BUILD_VERSION=1 SOURCE_DATE_EPOCH=$KERNEL_EPOCH
+export PO_SRC=/src PO_BUSYBOX=/opt/rv/usr/bin/busybox
+
+mkdir -p $O
+{ cat /src/kernel/rv2.config; echo 'CONFIG_INITRAMFS_SOURCE="/src/rootfs/initramfs.list"'; } > $O/fragment
+make -s -C $K O=$O KCONFIG_ALLCONFIG=$O/fragment allnoconfig
+# Kconfig silently drops symbols whose dependencies are unmet. Fail loudly instead.
+dropped=$(grep '^CONFIG_' $O/fragment | grep -vxF -f $O/.config || true)
+[ -z "$dropped" ] || { printf 'Kconfig dropped:\n%s\n' "$dropped"; exit 1; }
+
+make -s -C $K O=$O -j"$(nproc)" Image ky/x1_orangepi-rv2.dtb
+
+mkdir -p /src/out
+cp $O/arch/riscv/boot/Image /src/out/Image
+cp $O/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dtb /src/out/rv2.dtb
+cp $O/.config /src/out/config
+cd /src/out && sha256sum Image rv2.dtb config | tee SHA256SUMS
