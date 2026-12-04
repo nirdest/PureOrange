@@ -20,4 +20,4 @@
 - Revisit mainline when reset and watchdog land; that needs a new ADR.
 
 ## Evidence
-- First build: `Image` 4,956,672 bytes, initramfs included, 48 fragment lines, all of them applied.
+- First build: `Image` 4,956,672 bytes, initramfs included, 35 fragment symbols, all of them applied.
