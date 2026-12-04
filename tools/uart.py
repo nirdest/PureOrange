@@ -6,7 +6,8 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 (if that fails the 60 s watchdog armed by U-Boot is the fallback) -> wait for
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
-usage: tools/po boot [label]     env: PO_SSH, PO_UART (from local.env)
+usage: tools/po boot [label] [settle_s measure_s]   env: PO_SSH, PO_UART (local.env)
+With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, socket, subprocess, sys, time
 
@@ -53,6 +54,7 @@ class Uart:
 
 def main():
     label = sys.argv[1] if len(sys.argv) > 1 else "boot"
+    settle, measure = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (0, 0)
     os.makedirs("results/uart", exist_ok=True)
     log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-{label}.log"
     u = Uart(os.environ["PO_UART"], log)
@@ -67,6 +69,8 @@ def main():
     for line in open("board/boot.cmd"):
         line = line.strip()
         if line and not line.startswith("#"):
+            if measure and line.startswith("setenv bootargs"):
+                line += f" po.reboot={settle + measure + 45}"
             u.send(line)
             if not line.startswith("booti"):
                 u.wait(b"=> ", 30)
@@ -76,6 +80,9 @@ def main():
         for p in PROBES:
             u.send(p)
             u.wait(b"# ", 5)
+        if measure:
+            u.send(f"sleep {settle}; measure {measure}")
+            t["measure"] = u.wait(b"PO-MEASURE", settle + measure + 60)
         u.send("reboot -f")
     t["back_spl"] = u.wait(b"U-Boot SPL", 120)     # PMIC reboot, else WDT
     t["back_kernel"] = u.wait(b"Starting kernel", 60)
@@ -89,6 +96,9 @@ def main():
                              stderr=subprocess.DEVNULL) == 0
     t["stock_ssh"] = ok
     print(log)
+    m = u.buf.rfind(b"PO-MEASURE secs")
+    if m >= 0:
+        print(u.buf[m:u.buf.find(b"\n", m)].decode(errors="replace").strip())
     print({k: (round(v, 2) if isinstance(v, float) else v) for k, v in t.items()})
 
 

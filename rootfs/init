@@ -7,6 +7,8 @@ mount -t sysfs sys /sys
 read up _ < /proc/uptime
 # /dev/kmsg: lands in dmesg and on the console even if the tty path breaks
 echo "PO-READY uptime=${up}s" > /dev/kmsg
-# Experimental boots return to stock on their own (PMIC restart); po.stay keeps them up.
-grep -q po.stay /proc/cmdline || (sleep 90; echo "PO: auto reboot" > /dev/kmsg; reboot -f) &
+# Experimental boots always return to stock (PMIC restart): po.reboot=SECS, default 90.
+# There is deliberately no way to disable it until a watchdog guards the board.
+t=$(sed -n 's/.*po\.reboot=\([0-9]*\).*/\1/p' /proc/cmdline)
+(sleep "${t:-90}"; echo "PO: auto reboot" > /dev/kmsg; reboot -f) &
 while :; do setsid cttyhack sh; done

@@ -1,0 +1,24 @@
+#!/bin/sh
+# usage: measure [secs=60]  -> one line "PO-MEASURE k=v ..." on stdout (and kmsg if root).
+# Pure busybox sh+awk so the same script runs on stock Ubuntu (via ssh) and on PureOrange.
+s=${1:-60}
+st() { awk '/^intr /{i=$2} /^ctxt /{c=$2} /^cpu /{t=0; for(k=2;k<=NF;k++)t+=$k; id=$5+$6} END{print i, c, t, id}' /proc/stat; }
+sample() {
+	t=0; n=0; for z in /sys/class/thermal/thermal_zone*/temp; do [ -r "$z" ] && { t=$((t + $(cat "$z"))); n=$((n+1)); }; done
+	f=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || echo 0)
+	echo "$t $n $f"
+}
+set -- $(st); i0=$1 c0=$2 t0=$3 d0=$4
+ts=0 tn=0 tmax=0 fs=0 k=0 el=0
+while [ $el -lt $s ]; do
+	set -- $(sample)
+	[ "$2" -gt 0 ] && { v=$(($1 / $2)); ts=$((ts+v)); tn=$((tn+1)); [ $v -gt $tmax ] && tmax=$v; }
+	fs=$((fs + $3)); k=$((k+1)); sleep 5; el=$((el+5))
+done
+set -- $(st)
+avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo); tot=$(awk '/MemTotal/{print $2}' /proc/meminfo)
+gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo none)
+idl=$(cat /sys/devices/system/cpu/cpuidle/current_driver 2>/dev/null || echo none)
+line="PO-MEASURE secs=$s intr_ps=$((($1-i0)/s)) ctxt_ps=$((($2-c0)/s)) idle_pct=$(((($4-d0)*100)/($3-t0))) temp_avg_mc=$([ $tn -gt 0 ] && echo $((ts/tn)) || echo na) temp_max_mc=$tmax mhz_avg=$((fs/k/1000)) gov=$gov cpuidle=$idl mem_used_kb=$((tot-avail))"
+echo "$line"
+[ -w /dev/kmsg ] && echo "$line" > /dev/kmsg || true
