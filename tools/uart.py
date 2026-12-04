@@ -18,7 +18,8 @@ STOP = b"s"                                   # CONFIG_AUTOBOOT_STOP_STR on the 
 class Uart:
     def __init__(self, addr, log):
         host, port = addr.rsplit(":", 1)
-        self.s = socket.create_connection((host, int(port)), timeout=0.05)
+        self.s = socket.create_connection((host, int(port)), timeout=5)
+        self.s.settimeout(0.05)
         self.t0, self.buf, self.log = time.monotonic(), b"", open(log, "w")
 
     def pump(self):

@@ -28,3 +28,6 @@
 ## Evidence
 - Vendor U-Boot strings show `AUTOBOOT_KEYED` with stop string `s`, `Autoboot in 3 seconds`, the `ext4write` command, and `boot_targets=usb0 mmc0 ...` (read from `/dev/mtd5` and `/dev/mtd3`, read-only).
 - Stock config: `# CONFIG_KEXEC is not set`.
+
+## Update 2026-12-05 (first boot)
+The fallback assumed above does not exist: 3+ minutes after a hung PureOrange boot, neither of the "60 s with servicing" watchdogs armed by U-Boot reset the board. A failed experiment therefore needs a **manual power-cycle**. Before unattended experiments, M2 must provide a working reset path: the `x1_wdt` driver with a kernel-side open timeout, or a smart plug.
