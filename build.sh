@@ -26,6 +26,12 @@ export KBUILD_BUILD_TIMESTAMP="@$KERNEL_EPOCH" KBUILD_BUILD_USER=pureorange \
 	KBUILD_BUILD_HOST=pureorange KBUILD_BUILD_VERSION=1 SOURCE_DATE_EPOCH=$KERNEL_EPOCH
 export PO_SRC=/src PO_BUSYBOX=/opt/rv/usr/bin/busybox
 
+# gen_init_cpio stores each file's mtime: pin them, or a rebuilt (identical) binary or a
+# fresh git checkout changes the Image.
+awk '$1 == "file" {print $3}' /src/rootfs/initramfs.list | while read -r f; do
+	eval "touch -d @$KERNEL_EPOCH $f"
+done
+
 mkdir -p $O
 { cat /src/kernel/rv2.config; echo 'CONFIG_INITRAMFS_SOURCE="/src/rootfs/initramfs.list"'; } > $O/fragment
 make -s -C $K O=$O KCONFIG_ALLCONFIG=$O/fragment allnoconfig
