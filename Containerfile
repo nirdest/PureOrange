@@ -8,7 +8,7 @@ RUN rm -f /etc/apt/sources.list.d/* \
  && dpkg --add-architecture riscv64 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      gcc libc6-dev libssl-dev make bc bison flex git ca-certificates gcc-riscv64-linux-gnu libc6-dev-riscv64-cross pkgconf dpkg-dev xz-utils bzip2 \
+      gcc libc6-dev libssl-dev make bc bison flex git ca-certificates gcc-riscv64-linux-gnu libc6-dev-riscv64-cross pkgconf dpkg-dev xz-utils bzip2 u-boot-tools device-tree-compiler \
  && cd /tmp && apt-get download busybox-static:riscv64 \
  && dpkg-deb -x busybox-static_*_riscv64.deb /opt/rv \
  && apt-get download firmware-mediatek \

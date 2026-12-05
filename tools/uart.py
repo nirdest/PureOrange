@@ -6,7 +6,8 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 (if that fails the 60 s watchdog armed by U-Boot is the fallback) -> wait for
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
-usage: tools/po boot [label] [settle_s measure_s]   env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS
+usage: tools/po boot [label] [settle_s measure_s]
+env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS, PO_CMDS (U-Boot commands, default board/boot.cmd)
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, re, socket, subprocess, sys, time
@@ -71,16 +72,18 @@ def main():
     t["prompt"] = u.wait(b"=> ", 10, poke=STOP)
     assert t["prompt"], f"no U-Boot prompt; see {log}"
     time.sleep(0.3)
-    for line in open("board/boot.cmd"):
-        line = line.strip()
-        if line and not line.startswith("#"):
-            if line.startswith("setenv bootargs"):
-                if measure:
-                    line += f" po.reboot={settle + measure + 45}"
-                line += " " + os.environ.get("PO_ARGS", "")    # e.g. po.nowdt
-            u.send(line)
-            if not line.startswith("booti"):
-                u.wait(b"=> ", 30)
+    cmds = [l.strip() for l in open(os.environ.get("PO_CMDS", "board/boot.cmd"))]
+    cmds = [l for l in cmds if l and not l.startswith("#")]
+    if os.environ.get("PO_SLOT"):                      # trial a slot; /boot/po/slot unchanged
+        cmds.insert(-2, f"setenv slot {os.environ['PO_SLOT']}")
+    for i, line in enumerate(cmds):
+        if line.startswith("setenv bootargs"):
+            if measure:
+                line += f" po.reboot={settle + measure + 45}"
+            line += " " + os.environ.get("PO_ARGS", "")    # e.g. po.nowdt
+        u.send(line)
+        if i < len(cmds) - 1:                          # the last one boots
+            u.wait(b"=> ", 30)
     t["kernel"] = u.wait(b"Starting kernel", 30)
     t["ready"] = u.wait(b"PO-READY", 60)
     if t["ready"]:
@@ -90,6 +93,12 @@ def main():
         if measure:
             u.send(f"sleep {settle}; measure {measure}")
             t["measure"] = u.wait(b"PO-MEASURE", settle + measure + 60)
+        t["net"] = u.wait(b"PO-NET ip=", 30)
+        if t["net"]:                                   # health gate: a real login from here
+            ip = u.buf[u.mark:u.buf.find(b" ", u.mark)].decode()
+            t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=secrets/known_hosts",
+                                        "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
+                                        f"root@{ip}", "true"]) == 0
         u.send(os.environ.get("PO_FINAL", "reboot -f"))   # e.g. "killall -STOP watchdog"
     t["back_spl"] = u.wait(b"U-Boot SPL", 120)     # PMIC reboot, else WDT
     t["back_kernel"] = u.wait(b"Starting kernel", 60)
@@ -107,6 +116,8 @@ def main():
     if m >= 0:
         print(u.buf[m:u.buf.find(b"\n", m)].decode(errors="replace").strip())
     print({k: (round(v, 2) if isinstance(v, float) else v) for k, v in t.items()})
+    if os.environ.get("PO_GATE"):
+        sys.exit(0 if t["ready"] and t.get("ssh") else 1)
 
 
 if __name__ == "__main__":

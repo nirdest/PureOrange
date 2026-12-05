@@ -11,9 +11,21 @@ shell)  podman run -it --rm -v "$PWD:/src" -v po-work:/work -w /work/linux $IMG 
 build)  mkdir -p secrets   # authorized_keys: your own public key unless set already
         [ -s secrets/authorized_keys ] || cp "${PO_PUBKEY:-$HOME/.ssh/id_ed25519.pub}" secrets/authorized_keys
         podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
-deploy) # Image embeds Wi-Fi PSK and the SSH host key: root-only on the board
-        chmod 600 out/Image out/rv2.dtb; scp -p out/Image out/rv2.dtb "$PO_SSH:/tmp/"
-        ssh "$PO_SSH" 'sudo -n sh -c "install -d -m 700 /boot/po && mv /tmp/Image /tmp/rv2.dtb /boot/po/ && chown root:root /boot/po/* && chmod 600 /boot/po/* && sha256sum /boot/po/Image /boot/po/rv2.dtb"' ;;
+deploy) # FIT into the inactive slot (or $2). It carries the Wi-Fi PSK and SSH host key: root-only.
+        cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot 2>/dev/null' | sed -n 's/^slot=//p')
+        new=${2:-$( [ "$cur" = a ] && echo b || echo a )}
+        scp -p out/po.itb out/po.scr "$PO_SSH:/tmp/"
+        ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && rm -f Image rv2.dtb \
+          && mv /tmp/po.itb $new.itb && mv /tmp/po.scr po.scr \
+          && { [ -s slot ] || echo slot=$new > slot; } && chown root:root * && chmod 600 * \
+          && sha256sum $new.itb po.scr && cat slot'"
+        echo "deployed to slot $new (active: ${cur:-none}); tools/po try to trial and promote it" ;;
+try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi and accepts SSH
+        cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p')
+        new=$( [ "$cur" = a ] && echo b || echo a )
+        if PO_SLOT=$new PO_GATE=1 python3 tools/uart.py "try-$new"; then
+                ssh "$PO_SSH" "echo slot=$new | sudo -n tee /boot/po/slot"; echo "promoted slot $new"
+        else    echo "slot $new failed the health gate; active slot stays $cur" >&2; exit 1; fi ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
-*)      echo "usage: $0 image|build|shell|deploy|boot [label]" >&2; exit 2 ;;
+*)      echo "usage: $0 image|build|shell|deploy [a|b]|try|boot [label]" >&2; exit 2 ;;
 esac

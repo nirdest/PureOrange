@@ -27,15 +27,13 @@ export KBUILD_BUILD_TIMESTAMP="@$KERNEL_EPOCH" KBUILD_BUILD_USER=pureorange \
 export PO_SRC=/src PO_BUSYBOX=/opt/rv/usr/bin/busybox
 
 # gen_init_cpio stores each file's mtime: pin them, or a rebuilt (identical) binary or a
-# fresh git checkout changes the Image.
+# fresh git checkout changes the initrd.
 awk '$1 == "file" {print $3}' /src/rootfs/initramfs.list | while read -r f; do
 	eval "touch -d @$KERNEL_EPOCH $f"
 done
 
 mkdir -p $O
-# ...and with mtimes pinned in the past make would never see a changed input: always regenerate.
-rm -f $O/usr/initramfs_data.cpio*
-{ cat /src/kernel/rv2.config; echo 'CONFIG_INITRAMFS_SOURCE="/src/rootfs/initramfs.list"'; } > $O/fragment
+cp /src/kernel/rv2.config $O/fragment
 make -s -C $K O=$O KCONFIG_ALLCONFIG=$O/fragment allnoconfig
 # Kconfig silently drops symbols whose dependencies are unmet. Fail loudly instead.
 dropped=$(grep '^CONFIG_' $O/fragment | grep -vxF -f $O/.config || true)
@@ -43,8 +41,15 @@ dropped=$(grep '^CONFIG_' $O/fragment | grep -vxF -f $O/.config || true)
 
 make -s -C $K O=$O -j"$(nproc)" Image ky/x1_orangepi-rv2.dtb
 
-mkdir -p /src/out
-cp $O/arch/riscv/boot/Image /src/out/Image
-cp $O/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dtb /src/out/rv2.dtb
-cp $O/.config /src/out/config
-cd /src/out && sha256sum Image rv2.dtb config | tee SHA256SUMS
+# Userspace is a separate initrd (ADR 0008); gen_init_cpio is built with the kernel.
+mkdir -p /src/out && cd /src/out
+$O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/initramfs.list > initrd.cpio
+cp $O/arch/riscv/boot/Image Image
+cp $O/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dtb rv2.dtb
+cp $O/.config config
+# one FIT per slot: kernel + initrd + dtb, each sha256-checked by bootm; SOURCE_DATE_EPOCH
+# pins its timestamp
+cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
+mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
+chmod 600 initrd.cpio po.itb             # they carry the Wi-Fi PSK and the SSH host key
+sha256sum Image initrd.cpio rv2.dtb po.itb po.scr config | tee SHA256SUMS
