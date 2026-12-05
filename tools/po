@@ -28,6 +28,7 @@ release) # $2 = vX.Y.Z: record and sign the sums of this build; CI must reproduc
         [ -z "$(git status --porcelain)" ] || { echo "commit your changes first" >&2; exit 1; }
         "$0" build >/dev/null
         cp out/SHA256SUMS release/SHA256SUMS
+        rm -f release/SHA256SUMS.sig   # ssh-keygen would stop to ask before overwriting
         ssh-keygen -q -Y sign -f "${PO_RELEASE_KEY:-$HOME/.config/pureorange/release_ed25519}" -n pureorange release/SHA256SUMS
         git add release && git commit -qm "release: $tag" && git tag -a "$tag" -m "$tag" && git push -q origin HEAD "$tag"
         echo "pushed $tag; CI publishes it once its amd64 build matches release/SHA256SUMS" ;;
