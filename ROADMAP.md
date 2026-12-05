@@ -27,9 +27,13 @@ Source: `../orangepi-rv2` reports.
   - Kernel start → userspace ready: **0.83 s** (stock: about 33 s to graphical).
   - RAM used: **26.3 MB** (MemTotal − MemAvailable).
   - It took 6 boots: the UART needed DMA → patch 0001 dropped DMA, the dram_range supplier was missing, and regulators were needed for the PMIC. See `results/measurements.jsonl`.
-- [ ] **M2 Base platform.**
-  - Watchdog driver (fixing the `reboot_lock` init bug), cpufreq + schedutil, cpuidle (`RISCV_SBI_CPUIDLE` + DT idle states), thermal.
-  - Measure idle temperature, IRQ/s and wakeups/s against the stock baseline.
+- [x] **M2 Base platform** (2026-12-05). Measured idle over 60 s after a 120 s settle, against stock Ubuntu (schedutil):
+  - IRQs **26/s** (stock 597/s): `NO_HZ_IDLE` + `HIGH_RES_TIMERS`. With `allnoconfig`'s periodic tick it was 2008/s.
+  - Idle **42–43 °C** (stock 52.9 °C), with no heatsink and ambient not measured. The gain comes from cpufreq + schedutil. Those needed the PMU power domains (`KY_PM_DOMAINS` + `MFD_SYSCON`), so that the PMIC, which supplies the CPU, probes before cpufreq.
+  - Thermal sensors and the CPU cooling device are up.
+  - **Watchdog guards the whole boot** (patch 0002): the core pings it until `/init` feeds it. A hang resets the board in 15–60 s with no human involved.
+  - **cpuidle rejected** (ADR 0006): vendor OpenSBI does not resume from non-retentive suspend, and retentive suspend is worse than WFI.
+  - RAM 28 MB, `Image` 5.1 MB.
 - [ ] **M3 Connectivity and SSH.** Ethernet (`X1_EMAC`), DHCP (busybox `udhcpc`), dropbear with key-only auth. Measure time to SSH.
   - Wi-Fi only if a cable is impossible.
 - [ ] **M4 Immutable storage and A/B.** Read-only root (erofs/squashfs) and explicit `/var`. A/B slots with a boot counter and automatic rollback. 100-reboot test harness, which needs a remote power switch.
