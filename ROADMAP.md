@@ -34,8 +34,12 @@ Source: `../orangepi-rv2` reports.
   - **Watchdog guards the whole boot** (patch 0002): the core pings it until `/init` feeds it. A hang resets the board in 15–60 s with no human involved.
   - **cpuidle rejected** (ADR 0006): vendor OpenSBI does not resume from non-retentive suspend, and retentive suspend is worse than WFI.
   - RAM 28 MB, `Image` 5.1 MB.
-- [ ] **M3 Connectivity and SSH.** Ethernet (`X1_EMAC`), DHCP (busybox `udhcpc`), dropbear with key-only auth. Measure time to SSH.
-  - Wi-Fi only if a cable is impossible.
+- [x] **M3 Connectivity and SSH** (2026-12-05). The board has no cable, so the uplink is Wi-Fi: an MT7601U on the onboard USB hub (DWC3/xHCI). WPA2 via a static `wpa_supplicant`, DHCP via busybox `udhcpc`, and `dropbear` with key-only auth (ADR 0007).
+  - Linux start → IP address: **7.3 s** (target < 10 s). Wi-Fi interface at 2.9 s, associated at 4.6 s.
+  - Root causes found along the way:
+    - The K1's DMA is not cache-coherent, so it needs `RISCV_ISA_ZICBOM` + `RISCV_ISA_SVPBMT`. `allnoconfig` drops both.
+    - The SoC TRNG (`HW_RANDOM_KY`) is needed, or `wpa_supplicant` waits 6 s for entropy.
+  - `Image` with the initramfs is 9.9 MB, at the 10 MB limit. Static glibc binaries account for about 1.9 MB of that.
 - [ ] **M4 Immutable storage and A/B.** Read-only root (erofs/squashfs) and explicit `/var`. A/B slots with a boot counter and automatic rollback. 100-reboot test harness, which needs a remote power switch.
 - [ ] **M5 GitOps, signing and secrets.**
   - CI (GitHub Actions) builds, checks reproducibility across hosts (x86_64 CI vs arm64 laptop) and signs releases.
