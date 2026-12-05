@@ -38,7 +38,8 @@ Reproducibility check: wipe `/work/build` in the `po-work` volume, rebuild, and 
 ## Board facts that cost time to learn
 - U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
 - The SD card is `mmc 0:1`. `boot_targets` tries `usb0` first.
-- U-Boot arms two 60 s watchdogs (PMIC and `watchdog@d4080000`) "with servicing".
+- U-Boot arms two 60 s watchdogs (PMIC and `watchdog@d4080000`) "with servicing"; they do not reset a hung PureOrange kernel.
+- Our recovery nets (M2d): the SoC WDT runs from driver probe (patch 0002). The kernel pings it until `/init` starts `busybox watchdog` (15 s), or until `watchdog.open_timeout=30`. After that, `/init` reboots on `po.reboot`. Only a hang before the WDT driver probes (~0.6 s) still needs a human.
 - Reset goes through the PMIC (spm8821 on I2C, `MFD_KY_PMIC`). OpenSBI 1.3 has no SRST.
 - The UART driver is `SERIAL_PXA_KY_X1` (`ky,pxa-uart`) and pinctrl is `pinconf-single-aib` (`PINCTRL_SINGLE`).
 - Network: both GbE ports have no cable. Uplink is a USB Wi-Fi dongle (MT7601U), so SSH in PureOrange needs either a cable or Wi-Fi.

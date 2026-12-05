@@ -6,7 +6,7 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 (if that fails the 60 s watchdog armed by U-Boot is the fallback) -> wait for
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
-usage: tools/po boot [label] [settle_s measure_s]   env: PO_SSH, PO_UART (local.env), PO_FINAL
+usage: tools/po boot [label] [settle_s measure_s]   env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, socket, subprocess, sys, time
@@ -61,7 +61,7 @@ def main():
     subprocess.Popen(["ssh", os.environ["PO_SSH"], "sudo -n systemctl reboot"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     t = {}
-    t["spl"] = u.wait(b"U-Boot SPL", 180)
+    t["spl"] = u.wait(b"U-Boot SPL", 360)   # a hung stock shutdown: its WDT fires late
     t["autoboot"] = u.wait(b"Autoboot in", 30)
     t["prompt"] = u.wait(b"=> ", 10, poke=STOP)
     assert t["prompt"], f"no U-Boot prompt; see {log}"
@@ -69,8 +69,10 @@ def main():
     for line in open("board/boot.cmd"):
         line = line.strip()
         if line and not line.startswith("#"):
-            if measure and line.startswith("setenv bootargs"):
-                line += f" po.reboot={settle + measure + 45}"
+            if line.startswith("setenv bootargs"):
+                if measure:
+                    line += f" po.reboot={settle + measure + 45}"
+                line += " " + os.environ.get("PO_ARGS", "")    # e.g. po.nowdt
             u.send(line)
             if not line.startswith("booti"):
                 u.wait(b"=> ", 30)

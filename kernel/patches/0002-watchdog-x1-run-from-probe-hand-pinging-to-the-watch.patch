@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Sat, 5 Dec 2026 12:50:37 +0000
+Subject: [PATCH] watchdog: x1: run from probe, hand pinging to the watchdog
+ core
+
+The driver stopped the SoC watchdog at probe (DT spa,wdt-disabled) and
+only ran it once userspace opened /dev/watchdog, so a boot that hung
+between probe and init never reset. Start it at probe with a 20 s
+timeout and mark it WDOG_HW_RUNNING: the core pings it until userspace
+takes over, and stops after watchdog.open_timeout, so a boot whose init
+never opens the device resets ~20 s later.
+---
+ drivers/watchdog/x1_wdt.c | 22 ++++++++--------------
+ 1 file changed, 8 insertions(+), 14 deletions(-)
+
+diff --git a/drivers/watchdog/x1_wdt.c b/drivers/watchdog/x1_wdt.c
+index 3a25e0562..c4f8df376 100644
+--- a/drivers/watchdog/x1_wdt.c
++++ b/drivers/watchdog/x1_wdt.c
+@@ -347,19 +347,6 @@ static struct watchdog_device spa_wdt = {
+ 	.ops = &spa_wdt_ops,
+ };
+ 
+-static void spa_init_wdt(struct spa_wdt_info *info)
+-{
+-
+-	if (info->ctrl) {
+-		spa_wdt_start(&info->wdt_dev);
+-		hrtimer_start(&info->feed_timer, info->feed_timeout, HRTIMER_MODE_REL);
+-	} else
+-		spa_wdt_stop(&info->wdt_dev);
+-
+-	if (test_bit(WDOG_ACTIVE, &((info->wdt_dev).status)))
+-		spa_wdt_ping(&info->wdt_dev);
+-}
+-
+ static const struct of_device_id spa_wdt_match[] = {
+ 	{ .compatible = "ky,soc-wdt", .data = NULL},
+ 	{},
+@@ -675,6 +662,14 @@ static int spa_wdt_probe(struct platform_device *pdev)
+ 	watchdog_set_nowayout(&spa_wdt, nowayout);
+ 
+ 	info->wdt_dev = spa_wdt;
++	/*
++	 * Run from probe and let the watchdog core ping until userspace opens
++	 * /dev/watchdog: a boot that hangs before init, or never opens it
++	 * within watchdog.open_timeout, resets the board.
++	 */
++	spa_wdt_start(&info->wdt_dev);
++	spa_wdt_set_timeout(&info->wdt_dev, 20);
++	set_bit(WDOG_HW_RUNNING, &info->wdt_dev.status);
+ 	ret = watchdog_register_device(&info->wdt_dev);
+ 	if (ret) {
+ 		dev_err(info->dev, "cannot register watchdog (%d)\n", ret);
+@@ -689,7 +684,6 @@ static int spa_wdt_probe(struct platform_device *pdev)
+ 
+ 	spa_wdt_dt_init(np, info->dev, info);
+ 
+-	spa_init_wdt(info);
+ 
+ 	ret = device_create_file(info->dev, &dev_attr_wdt_ctrl);
+ 	if (ret < 0) {
