@@ -10,6 +10,9 @@ sample() {
 }
 # deep idle: states above state0 (WFI), summed over all CPUs
 deep() { for f in usage time; do cat /sys/devices/system/cpu/cpu*/cpuidle/state[1-9]/$f 2>/dev/null | awk '{s+=$1} END{printf "%d ", s}'; done; }
+# per-source IRQ counts (summed over CPUs) for the top-5 breakdown
+irqs() { awk -v n=$(ls -d /sys/devices/system/cpu/cpu[0-9]* | wc -l) 'NR>1{s=0; for(k=2;k<=n+1;k++)s+=$k; print $1, s, ($1 ~ /^[0-9]+:$/ ? $NF : $1)}' /proc/interrupts; }
+irqs > /tmp/irq0
 set -- $(deep); u0=$1 r0=$2
 set -- $(st); i0=$1 c0=$2 t0=$3 d0=$4
 ts=0 tn=0 tmax=0 fs=0 k=0 el=0
@@ -25,5 +28,8 @@ avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo); tot=$(awk '/MemTotal/{pri
 gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo none)
 idl=$(cat /sys/devices/system/cpu/cpuidle/current_driver 2>/dev/null || echo none)
 line="PO-MEASURE secs=$s intr_ps=$((($1-i0)/s)) ctxt_ps=$((($2-c0)/s)) idle_pct=$(((($4-d0)*100)/($3-t0))) temp_avg_mc=$([ $tn -gt 0 ] && echo $((ts/tn)) || echo na) temp_max_mc=$tmax mhz_avg=$((fs/k/1000)) gov=$gov cpuidle=$idl deep_ps=$((du/s)) deep_pct=$((dr/(s*ncpu*10000))) mem_used_kb=$((tot-avail))"
+top=$(irqs | awk -v s=$s 'NR==FNR{b[$1]=$2; next} {d=($2-b[$1])/s; if(d>=1) printf "%d %s\n", d, $3}' /tmp/irq0 - | sort -rn | head -5 | awk '{printf "%s=%d ", $2, $1}')
+line="$line
+PO-IRQ $top"
 echo "$line"
 [ -w /dev/kmsg ] && echo "$line" > /dev/kmsg || true
