@@ -40,7 +40,17 @@ Source: `../orangepi-rv2` reports.
     - The K1's DMA is not cache-coherent, so it needs `RISCV_ISA_ZICBOM` + `RISCV_ISA_SVPBMT`. `allnoconfig` drops both.
     - The SoC TRNG (`HW_RANDOM_KY`) is needed, or `wpa_supplicant` waits 6 s for entropy.
   - `Image` with the initramfs is 9.9 MB, at the 10 MB limit. Static glibc binaries account for about 1.9 MB of that.
-- [ ] **M4 Immutable storage and A/B.** Read-only root (erofs/squashfs) and explicit `/var`. A/B slots with a boot counter and automatic rollback. 100-reboot test harness, which needs a remote power switch.
+- [x] **M4 Immutable root and A/B** (2026-12-06, ADR 0008).
+  - **Immutable root.** The root is rebuilt in RAM every boot from a verified, byte-reproducible initrd. Nothing is written back, so nothing drifts. Persistent `/var` waits until something needs it, and the user picks where it lives.
+  - **A/B FIT slots** `/boot/po/{a,b}.itb`. U-Boot `bootm` checks the sha256 of the kernel, initrd and dtb. If a slot fails to load or verify, the board resets into stock.
+  - **Rollback is orchestrated by the host:**
+    - `tools/po try` promotes a slot only after it boots, joins Wi-Fi and accepts an SSH login.
+    - A good slot was promoted and a corrupted one rejected.
+    - A boot counter on the device is impossible without writes to the stock boot path.
+  - **100 consecutive boots, PureOrange → PureOrange: 100/100 pass,** with no watchdog resets. This needed no power switch.
+    - Userspace ready in 1.34 s (median), max 1.36 s.
+    - IP address in 7.34 s (median); p90 8.4 s, max 14.6 s (one slow DHCP).
+  - Kernel `Image` alone is 6.4 MB (target < 10 MB). Initrd 3.6 MB.
 - [ ] **M5 GitOps, signing and secrets.**
   - CI (GitHub Actions) builds, checks reproducibility across hosts (x86_64 CI vs arm64 laptop) and signs releases.
   - The device pulls, verifies and switches slot, with health-check gating. Secrets go through SOPS/age.

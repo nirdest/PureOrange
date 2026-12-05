@@ -27,5 +27,6 @@ try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi
                 ssh "$PO_SSH" "echo slot=$new | sudo -n tee /boot/po/slot"; echo "promoted slot $new"
         else    echo "slot $new failed the health gate; active slot stays $cur" >&2; exit 1; fi ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
-*)      echo "usage: $0 image|build|shell|deploy [a|b]|try|boot [label]" >&2; exit 2 ;;
+soak)   shift; exec python3 tools/soak.py "$@" ;;     # N reboots PO -> PO, then stock
+*)      echo "usage: $0 image|build|shell|deploy [a|b]|try|boot [label]|soak [N]" >&2; exit 2 ;;
 esac

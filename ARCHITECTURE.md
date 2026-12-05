@@ -1,6 +1,6 @@
 # Architecture
 
-## Today (M1)
+## Today (M4)
 
 ```
  host (laptop or CI)                         Orange Pi RV2
@@ -9,15 +9,17 @@
    snapshot.debian.org date)                    (vendor, never modified)
      │                                              │ stop string "s" over UART
  build.sh                                           ▼
-   kernel @ commit (vendor 6.6-ky)            U-Boot prompt ◄── tools/uart.py types board/boot.cmd
-   allnoconfig + kernel/rv2.config                  │ load mmc 0:1 /boot/po/{Image,rv2.dtb}
-   initramfs (gen_init_cpio, busybox)               ▼
-     │                                        Linux 6.6 (≈5 MB Image, initramfs built in)
-     ▼                                              │
- out/Image  out/rv2.dtb  SHA256SUMS ──scp──►  /init (busybox) → shell on ttyS0
-                                                    │ reboot -f (PMIC) or WDT
-                                                    ▼
-                                              stock Ubuntu boots again (default path)
+   kernel @ commit + kernel/patches/          U-Boot prompt ◄── tools/uart.py types board/boot.cmd
+   allnoconfig + kernel/rv2.config                  │ source /boot/po/po.scr → slot (a|b)
+   rootfs/userspace.sh: static wpa_supplicant,      │ bootm /boot/po/<slot>.itb (sha256 per part)
+     dropbear (Debian sources)                      ▼
+   initrd (gen_init_cpio: busybox + those)    Linux 6.6 (6.4 MB) + initrd in RAM (3.6 MB)
+     │  + local.env, secrets/ (gitignored)          │ /init: watchdog feeder, Wi-Fi, DHCP, dropbear
+     ▼                                              ▼
+ out/po.itb  po.scr  SHA256SUMS                SSH on Wi-Fi at ~7.8 s
+     │ tools/po deploy → inactive slot              │ reboot -f (PMIC), WDT, or /init timer
+     │ tools/po try → health gate → promote         ▼
+     └──────────────────────────────────►     stock Ubuntu boots again (default path)
 ```
 
 ### Components and why
@@ -25,16 +27,19 @@
 | Component | Choice | Why | ADR |
 |---|---|---|---|
 | Firmware | vendor, untouched | Requirement. Mainline U-Boot still needs the vendor FSBL for DDR. | 0002 |
-| Boot of experiments | one-shot via UART prompt, no `saveenv`, no `boot.scr` edits | Zero writes to the stock path. Default boot rolls back. | 0002 |
-| Kernel | vendor `linux-orangepi` 6.6-ky, `allnoconfig` + fragment | Matches the firmware DT and drivers. Mainline lacks reset, watchdog and USB2 for K1. | 0003 |
-| Userspace | built-in initramfs, Debian `busybox-static` | One file to boot. No initrd image, no mkimage, no hooks. Deterministic cpio. | 0003 |
-| Build | pinned OCI container, `podman` or CI | Same bits everywhere. Kernel trees need a case-sensitive FS (not macOS). | 0004 |
+| Boot | typed over UART: `source /boot/po/po.scr`, no `saveenv`, no `boot.scr` edits | Zero writes to the stock path; any reset lands in stock. | 0002, 0008 |
+| Slots | `/boot/po/{a,b}.itb` FIT, sha256-verified by `bootm`; host trial + promote | No boot counter can persist under the constraints; rollback is host-orchestrated. | 0008 |
+| Kernel | vendor `linux-orangepi` 6.6-ky, `allnoconfig` + fragment + patches | Matches the firmware DT and drivers. Mainline lacks reset, watchdog and USB2 for K1. | 0003, 0005 |
+| Root | initrd in RAM, rebuilt from a verified, reproducible image every boot | Immutable without an on-disk root; nothing persists, nothing drifts. | 0008 |
+| Userspace | busybox + static wpa_supplicant + dropbear | No libc on the target, ~1.9 MB for both static binaries. | 0007 |
+| Recovery | SoC watchdog from probe (patch 0002), `/init` auto-reboot | Every hang returns to stock without a human. | 0002 |
+| Build | pinned OCI container, `podman` or CI | Same bits everywhere; byte-reproducible artifacts. | 0004 |
 
-## Target (M2–M6), added only when measured as needed
+## Target (M5–M6), added only when measured as needed
 
-- **Storage.** The image is read-only: the kernel plus either an initramfs-only rootfs or a squashfs/erofs root. `/var` is explicit persistent state on a separate partition or the NVMe. Other data stays untouched.
-- **Boot and update.** A/B images in `/boot/po/{a,b}` with a boot counter. The open question is where the counter lives without `saveenv`: candidates are U-Boot `ext4write` to a dedicated small partition, or the `ky_reboot` flag register. Rollback happens on N failed boots or a watchdog reset.
+- **Persistent state.** Not needed yet: the whole root, `/var` included, lives in RAM. When it is, the user chooses where it lives (a new partition, the NVMe, or the stock root), since each carries risk to their data.
+- **Unattended boot.** Booting PureOrange without the laptop needs a slot selector in the stock boot path, which only the user can authorize (ADR 0008).
 - **Delivery (GitOps).** CI builds and signs artifacts (minisign or cosign). The device pulls by Git tag/sha, verifies the signature, writes the inactive slot and reboots. Health checks run before the slot is committed.
 - **Secrets.** SOPS + age. The device key is generated on the device and only its public part is in Git. Secrets are decrypted at runtime into tmpfs.
 - **Observability.** The device exports a compact metrics endpoint (node-exporter-like, or a pushed textfile). Logs go off-device. Heavy processing happens elsewhere.
-- **Connectivity.** Ethernet first (in-tree vendor EMAC, no firmware, no secrets). Wi-Fi only if needed.
+- **Connectivity.** Wi-Fi today (no cable at the board). Ethernet (`X1_EMAC`) when a cable is available: no firmware, no secrets.

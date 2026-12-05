@@ -2,7 +2,7 @@
 
 ## Hard safety rules (never break these)
 1. **Never write to SPI-NOR** (`/dev/mtd*`). Never run `saveenv` in U-Boot. The vendor FSBL, OpenSBI and U-Boot stay as shipped.
-2. **Do not modify the stock boot path.** That means `/boot/boot.scr`, `boot.cmd`, `orangepiEnv.txt`, `Image`, `uInitrd` and `dtb/`. Experimental artifacts live only in `/boot/po/` and are booted one-shot over UART (`tools/po boot`).
+2. **Do not modify the stock boot path.** That means `/boot/boot.scr`, `boot.cmd`, `orangepiEnv.txt`, `Image`, `uInitrd` and `dtb/`. Experimental artifacts live only in `/boot/po/` (A/B FIT slots, ADR 0008) and are booted one-shot over UART (`tools/po boot`).
 3. **Do not touch user data:** `/mnt` (NVMe) holds other projects. The stock Ubuntu, SSH (Tailscale), the UART bridge and the recovery path must keep working after every experiment.
 4. **No secrets or access details in git.** That covers IPs, hostnames, passwords, Wi-Fi credentials and keys. Put them in `local.env` (gitignored); future secrets go through SOPS/age (ROADMAP M5).
 5. **Ask the user before every reboot or power-affecting action** unless they have pre-approved a batch. Warm reboots hang about 1 in 4 times on the stock stack, and only a human can power-cycle the board.
@@ -28,12 +28,15 @@ Name patches `NNNN-...`, one logical change each, with the reason and the measur
 ## Commands
 ```sh
 tools/po image     # (re)build the pinned build container
-tools/po build     # kernel + initramfs + dtb -> out/, prints sha256
+tools/po build     # kernel, initrd, dtb -> out/po.itb (+ parts), prints sha256
 tools/po shell     # bash in the build container, cwd = kernel tree (/work/linux)
-tools/po deploy    # out/ -> board:/boot/po/
-tools/po boot X    # one-shot boot over UART, probes, back to stock; log in results/uart/
+tools/po deploy    # out/po.itb -> inactive slot /boot/po/{a,b}.itb (root-only: carries secrets)
+tools/po try       # trial-boot the inactive slot; promote it after READY + NET + SSH login
+tools/po boot X    # one-shot boot of the active slot, probes, back to stock; log in results/uart/
+tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock
 ```
-Reproducibility check: wipe `/work/build` in the `po-work` volume, rebuild, and check that `out/SHA256SUMS` is unchanged.
+Reproducibility check: wipe `/work/build`, `/work/rv`, `/work/usrc` and `/work/gen` in the `po-work` volume, rebuild, and check that `out/SHA256SUMS` is unchanged.
+`out/` holds the Wi-Fi PSK and the SSH host key: never publish it.
 
 ## Board facts that cost time to learn
 - U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
