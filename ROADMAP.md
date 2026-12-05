@@ -35,7 +35,7 @@ Source: `../orangepi-rv2` reports.
   - **cpuidle rejected** (ADR 0006): vendor OpenSBI does not resume from non-retentive suspend, and retentive suspend is worse than WFI.
   - RAM 28 MB, `Image` 5.1 MB.
 - [x] **M3 Connectivity and SSH** (2026-12-05). The board has no cable, so the uplink is Wi-Fi: an MT7601U on the onboard USB hub (DWC3/xHCI). WPA2 via a static `wpa_supplicant`, DHCP via busybox `udhcpc`, and `dropbear` with key-only auth (ADR 0007).
-  - Linux start → IP address: **7.3 s** (target < 10 s). Wi-Fi interface at 2.9 s, associated at 4.6 s.
+  - Linux start → SSH login: **7.8 s** (target < 10 s); IP address at 7.3 s. Wi-Fi interface at 2.9 s, associated at 4.6 s.
   - Root causes found along the way:
     - The K1's DMA is not cache-coherent, so it needs `RISCV_ISA_ZICBOM` + `RISCV_ISA_SVPBMT`. `allnoconfig` drops both.
     - The SoC TRNG (`HW_RANDOM_KY`) is needed, or `wpa_supplicant` waits 6 s for entropy.

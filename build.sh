@@ -33,6 +33,8 @@ awk '$1 == "file" {print $3}' /src/rootfs/initramfs.list | while read -r f; do
 done
 
 mkdir -p $O
+# ...and with mtimes pinned in the past make would never see a changed input: always regenerate.
+rm -f $O/usr/initramfs_data.cpio*
 { cat /src/kernel/rv2.config; echo 'CONFIG_INITRAMFS_SOURCE="/src/rootfs/initramfs.list"'; } > $O/fragment
 make -s -C $K O=$O KCONFIG_ALLCONFIG=$O/fragment allnoconfig
 # Kconfig silently drops symbols whose dependencies are unmet. Fail loudly instead.

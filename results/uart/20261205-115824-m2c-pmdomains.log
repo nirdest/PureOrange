@@ -90,7 +90,7 @@
 [  10.135] "[   2.572] HDMI cannot get HPD signal\r\n[   2.572] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  10.141] '   2.579] initialize_console_log_buffer\r\n[   2.583] Have allocated memory for console log buffer\r\n[   2.587] In:    seri'
 [  10.147] 'al\r\n[   2.590] Out:   serial\r\n[   2.592] Err:   serial\r\n[   2.596] Default to 100kHz\r\n'
-[  10.169] '[   2.611] EEPROM: TlvInfo v1 len=38\r\n[   2.611] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.615] Cannot find TLV data: part'
+[  10.169] '[   2.611] EEPROM: TlvInfo v1 len=38\r\n[   2.611] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.615] Cannot find TLV data: part'
 [  10.181] '#\r\n[   2.619] Cannot find TLV data: serial#\r\n[   2.622] Cannot find TLV data: manufacture_date\r\n[   2.627] Cannot find T'
 [  10.189] 'LV data: manufacturer\r\n[   2.631] Cannot find TLV data: device_version\r\n[   2.635] Cannot find TLV data: sdk_version\r\n'
 [  10.304] '[   2.743] HDMI cannot get HPD signal\r\n[   2.743] display devices not found or not probed yet: -1\r\n[   2.748] All button'
@@ -265,7 +265,7 @@
 [ 195.962] "[   2.572] HDMI cannot get HPD signal\r\n[   2.572] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [ 195.971] '   2.579] initialize_console_log_buffer\r\n[   2.583] Have allocated memory for console log buffer\r\n[   2.588] In:    seri'
 [ 195.977] 'al\r\n[   2.590] Out:   serial\r\n[   2.592] Err:   serial\r\n[   2.596] Default to 100kHz\r\n'
-[ 196.004] '[   2.611] EEPROM: TlvInfo v1 len=38\r\n[   2.611] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.615] Cannot find TLV data: part'
+[ 196.004] '[   2.611] EEPROM: TlvInfo v1 len=38\r\n[   2.611] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.615] Cannot find TLV data: part'
 [ 196.009] '#\r\n[   2.619] Cannot find TLV data: serial#\r\n[   2.622] Cannot find TLV data: manufacture_date\r\n[   2.627] Cannot find T'
 [ 196.021] 'LV data: manufacturer\r\n[   2.631] Cannot find TLV data: device_version\r\n[   2.635] Cannot find TLV data: sdk_version\r\n'
 [ 196.133] '[   2.743] HDMI cannot get HPD signal\r\n[   2.743] display devices not found or not probed yet: -1\r\n[   2.748] All button'

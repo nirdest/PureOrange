@@ -31,7 +31,10 @@ class Uart:
             return
         if d:
             self.buf += d
-            txt = re.sub(r"192\.168\.\d+\.", "<lan>.", d.decode(errors="replace"))  # logs are public
+            txt = d.decode(errors="replace")                 # logs are public: mask LAN/MACs
+            txt = re.sub(r"192\.168\.\d+\.", "<lan>.", txt)
+            txt = re.sub(r"\b([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b", "xx:xx:xx:xx:xx:xx", txt)
+            txt = re.sub(r"\bwlx[0-9a-fA-F]{12}\b", "wlx<mac>", txt)
             self.log.write(f"[{time.monotonic() - self.t0:8.3f}] {txt!r}\n")
             self.log.flush()
 

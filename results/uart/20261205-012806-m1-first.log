@@ -100,7 +100,7 @@
 [  11.083] "[   2.595] HDMI cannot get HPD signal\r\n[   2.595] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  11.092] '   2.602] initialize_console_log_buffer\r\n[   2.606] Have allocated memory for console log buffer\r\n[   2.611] In:    seri'
 [  11.098] 'al\r\n[   2.613] Out:   serial\r\n[   2.615] Err:   serial\r\n[   2.619] Default to 100kHz\r\n'
-[  11.120] '[   2.634] EEPROM: TlvInfo v1 len=38\r\n[   2.634] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.638] Cannot find TLV data: part'
+[  11.120] '[   2.634] EEPROM: TlvInfo v1 len=38\r\n[   2.634] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.638] Cannot find TLV data: part'
 [  11.131] '#\r\n[   2.642] Cannot find TLV data: serial#\r\n[   2.645] Cannot find TLV data: manufacture_date\r\n[   2.650] Cannot find T'
 [  11.140] 'LV data: manufacturer\r\n[   2.654] Cannot find TLV data: device_version\r\n[   2.658] Cannot find TLV data: sdk_version\r\n'
 [  11.260] '[   2.766] HDMI cannot get HPD signal\r\n[   2.766] display devices not found or not probed yet: -1\r\n[   2.771] All button'

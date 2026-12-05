@@ -96,7 +96,7 @@
 [  10.447] "[   2.566] HDMI cannot get HPD signal\r\n[   2.566] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  10.453] '   2.573] initialize_console_log_buffer\r\n[   2.577] Have allocated memory for console log buffer\r\n[   2.582] In:    seri'
 [  10.461] 'al\r\n[   2.584] Out:   serial\r\n[   2.586] Err:   serial\r\n[   2.590] Default to 100kHz\r\n'
-[  10.498] '[   2.605] EEPROM: TlvInfo v1 len=38\r\n[   2.605] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.609] Cannot find TLV data: part#\r\n[   2.613] Cannot find TLV data: serial#\r\n[   2.616] Cannot find TLV data: manufacture_date\r\n[   2.621] Cannot find T'
+[  10.498] '[   2.605] EEPROM: TlvInfo v1 len=38\r\n[   2.605] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.609] Cannot find TLV data: part#\r\n[   2.613] Cannot find TLV data: serial#\r\n[   2.616] Cannot find TLV data: manufacture_date\r\n[   2.621] Cannot find T'
 [  10.507] 'LV data: manufacturer\r\n[   2.625] Cannot find TLV data: device_version\r\n[   2.629] Cannot find TLV data: sdk_version\r\n'
 [  10.625] '[   2.737] HDMI cannot get HPD signal\r\n[   2.737] display devices not found or not probed yet: -1\r\n[   2.742] All buttons probed successfully\r\n[   2.747] Read PMIC reg ab value f4\r\n[   2.750] Failed to get fastboot key config: -19\r\n[   2.75'
 [  10.633] '4] Net:   RGMII interface\r\n[   2.757] eth0: ethernet@cac80000\r\n[   2.762] Autoboot in 3 seconds\r\n'
@@ -316,7 +316,7 @@
 [  35.768] "[   2.456] Found device 'hdmi@c0400500', disp_uc_priv=000000007deb4a70\r\n"
 [  35.871] "[   2.566] HDMI cannot get HPD signal\r\n[   2.566] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  35.887] '   2.573] initialize_console_log_buffer\r\n[   2.577] Have allocated memory for console log buffer\r\n[   2.581] In:    serial\r\n[   2.584] Out:   serial\r\n[   2.586] Err:   serial\r\n[   2.590] Default to 100kHz\r\n'
-[  35.908] '[   2.605] EEPROM: TlvInfo v1 len=38\r\n[   2.605] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.609] Cannot find TLV data: part'
+[  35.908] '[   2.605] EEPROM: TlvInfo v1 len=38\r\n[   2.605] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.609] Cannot find TLV data: part'
 [  35.918] '#\r\n[   2.613] Cannot find TLV data: serial#\r\n[   2.616] Cannot find TLV data: manufacture_date\r\n[   2.621] Cannot find T'
 [  35.928] 'LV data: manufacturer\r\n[   2.625] Cannot find TLV data: device_version\r\n[   2.629] Cannot find TLV data: sdk_version\r\n'
 [  36.047] '[   2.737] HDMI cannot get HPD signal\r\n[   2.737] display devices not found or not probed yet: -1\r\n[   2.742] All button'

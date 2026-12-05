@@ -98,7 +98,7 @@
 [  10.689] "[   2.576] HDMI cannot get HPD signal\r\n[   2.576] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  10.697] '   2.583] initialize_console_log_buffer\r\n[   2.587] Have allocated memory for console log buffer\r\n[   2.592] In:    seri'
 [  10.710] 'al\r\n[   2.594] Out:   serial\r\n[   2.596] Err:   serial\r\n[   2.600] Default to 100kHz\r\n'
-[  10.728] '[   2.615] EEPROM: TlvInfo v1 len=38\r\n[   2.615] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.619] Cannot find TLV data: part'
+[  10.728] '[   2.615] EEPROM: TlvInfo v1 len=38\r\n[   2.615] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.619] Cannot find TLV data: part'
 [  10.736] '#\r\n[   2.623] Cannot find TLV data: serial#\r\n[   2.626] Cannot find TLV data: manufacture_date\r\n[   2.631] Cannot find T'
 [  10.748] 'LV data: manufacturer\r\n[   2.635] Cannot find TLV data: device_version\r\n[   2.639] Cannot find TLV data: sdk_version\r\n'
 [  10.861] '[   2.747] HDMI cannot get HPD signal\r\n[   2.747] display devices not found or not probed yet: -1\r\n[   2.752] All button'
@@ -282,7 +282,7 @@
 [  16.352] "[   2.575] HDMI cannot get HPD signal\r\n[   2.575] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  16.364] '   2.582] initialize_console_log_buffer\r\n[   2.586] Have allocated memory for console log buffer\r\n[   2.591] In:    seri'
 [  16.370] 'al\r\n[   2.593] Out:   serial\r\n[   2.595] Err:   serial\r\n[   2.599] Default to 100kHz\r\n'
-[  16.389] '[   2.614] EEPROM: TlvInfo v1 len=38\r\n[   2.614] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.618] Cannot find TLV data: part'
+[  16.389] '[   2.614] EEPROM: TlvInfo v1 len=38\r\n[   2.614] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.618] Cannot find TLV data: part'
 [  16.409] '#\r\n[   2.622] Cannot find TLV data: serial#\r\n[   2.625] Cannot find TLV data: manufacture_date\r\n[   2.630] Cannot find TLV data: manufacturer\r\n[   2.634] Cannot find TLV data: device_version\r\n[   2.638] Cannot find TLV data: sdk_version\r\n'
 [  16.523] '[   2.746] HDMI cannot get HPD signal\r\n[   2.746] display devices not found or not probed yet: -1\r\n[   2.751] All button'
 [  16.534] 's probed successfully\r\n[   2.756] Read PMIC reg ab value f4\r\n[   2.759] Failed to get fastboot key config: -19\r\n[   2.76'

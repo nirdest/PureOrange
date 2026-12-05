@@ -16,12 +16,13 @@ t=$(sed -n 's/.*po\.reboot=\([0-9]*\).*/\1/p' /proc/cmdline)
 # po.nowdt (test only): leave it unfed; watchdog.open_timeout then resets the board.
 grep -q po.nowdt /proc/cmdline || watchdog -T 15 -t 5 /dev/watchdog
 # Network (M3): wlan0 appears once USB has enumerated the dongle (~3 s).
+# dropbear needs no address: listen now, reachable as soon as DHCP completes.
+ip link set lo up
+dropbear -s -r /etc/dropbear/dropbear_ed25519_host_key
 (
 	for i in $(seq 40); do [ -e /sys/class/net/wlan0 ] && break; sleep 0.5; done
-	ip link set lo up
 	read up _ < /proc/uptime; echo "PO-WLAN uptime=${up}s" > /dev/kmsg
 	wpa_supplicant -B -i wlan0 -D wext -c /etc/wpa_supplicant.conf
 	udhcpc -b -S -T 1 -t 30 -A 1 -i wlan0 -s /etc/udhcpc.script
-	dropbear -s -r /etc/dropbear/dropbear_ed25519_host_key
 ) &
 while :; do setsid cttyhack sh; done

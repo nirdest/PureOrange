@@ -93,7 +93,7 @@
 [  11.040] "[   2.623] HDMI cannot get HPD signal\r\n[   2.623] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  11.044] '   2.630] initialize_console_log_buffer\r\n[   2.634] Have allocated memory for console log buffer\r\n[   2.639] In:    seri'
 [  11.050] 'al\r\n[   2.641] Out:   serial\r\n[   2.643] Err:   serial\r\n[   2.647] Default to 100kHz\r\n'
-[  11.077] '[   2.662] EEPROM: TlvInfo v1 len=38\r\n[   2.662] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.666] Cannot find TLV data: part'
+[  11.077] '[   2.662] EEPROM: TlvInfo v1 len=38\r\n[   2.662] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.666] Cannot find TLV data: part'
 [  11.081] '#\r\n[   2.670] Cannot find TLV data: serial#\r\n[   2.673] Cannot find TLV data: manufacture_date\r\n[   2.678] Cannot find T'
 [  11.090] 'LV data: manufacturer\r\n[   2.682] Cannot find TLV data: device_version\r\n[   2.686] Cannot find TLV data: sdk_version\r\n'
 [  11.209] '[   2.794] HDMI cannot get HPD signal\r\n[   2.794] display devices not found or not probed yet: -1\r\n[   2.799] All button'
@@ -256,7 +256,7 @@
 [  35.458] "[   2.411] Found device 'hdmi@c0400500', disp_uc_priv=000000007deb4a70\r\n"
 [  35.574] "[   2.522] HDMI cannot get HPD signal\r\n[   2.522] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
 [  35.590] '   2.529] initialize_console_log_buffer\r\n[   2.533] Have allocated memory for console log buffer\r\n[   2.537] In:    serial\r\n[   2.540] Out:   serial\r\n[   2.542] Err:   serial\r\n[   2.546] Default to 100kHz\r\n'
-[  35.616] '[   2.561] EEPROM: TlvInfo v1 len=38\r\n[   2.561] valid ethaddr: c0:74:2b:fc:d2:00\r\n[   2.565] Cannot find TLV data: part'
+[  35.616] '[   2.561] EEPROM: TlvInfo v1 len=38\r\n[   2.561] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.565] Cannot find TLV data: part'
 [  35.622] '#\r\n[   2.569] Cannot find TLV data: serial#\r\n[   2.572] Cannot find TLV data: manufacture_date\r\n[   2.577] Cannot find T'
 [  35.633] 'LV data: manufacturer\r\n[   2.581] Cannot find TLV data: device_version\r\n[   2.585] Cannot find TLV data: sdk_version\r\n'
 [  35.745] '[   2.693] HDMI cannot get HPD signal\r\n[   2.693] display devices not found or not probed yet: -1\r\n[   2.698] All button'

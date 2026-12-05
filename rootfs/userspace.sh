@@ -7,6 +7,8 @@ set -eu
 RV=/work/rv GEN=/work/gen S=/work/usrc
 CC=riscv64-linux-gnu-gcc
 mkdir -p $RV $GEN $S
+# binaries are cached; a new source set (snapshot bump) invalidates them
+[ "$(cat $RV/.sources 2>/dev/null)" = "$(ls /opt/src)" ] || rm -f $RV/* $GEN/dropbearkey
 
 # wpa_supplicant: WEXT driver (no libnl), internal crypto (no OpenSSL), WPA-PSK only.
 if [ ! -x $RV/wpa_supplicant ]; then
@@ -37,6 +39,8 @@ if [ ! -x $RV/dropbear ] || [ ! -x $GEN/dropbearkey ]; then
 	 && make -s -j"$(nproc)" PROGRAMS=dropbear)
 	riscv64-linux-gnu-strip -o $RV/dropbear $S/db/dropbear
 fi
+
+ls /opt/src > $RV/.sources
 
 # Per-device inputs (never in git): Wi-Fi credentials, SSH host key, authorized keys.
 . /src/local.env
