@@ -10,7 +10,7 @@
      │                                              │ stop string "s" over UART
  build.sh                                           ▼
    kernel @ commit + kernel/patches/          U-Boot prompt ◄── tools/uart.py types board/boot.cmd
-   allnoconfig + kernel/rv2.config                  │ source /boot/po/po.scr → slot (a|b)
+   allnoconfig + kernel/rv2.config                  │ slot (a|b) → source /boot/po/<slot>.scr
    rootfs/userspace.sh: static wpa_supplicant,      │ imxtract /boot/po/<slot>.itb (sha256 per part)
      dropbear (Debian sources)                      ▼
    initrd (gen_init_cpio: busybox + those)    Linux 6.6 (6.4 MB) + initrd in RAM (3.6 MB)
@@ -28,7 +28,7 @@
 | Component | Choice | Why | ADR |
 |---|---|---|---|
 | Firmware | vendor, untouched | Requirement. Mainline U-Boot still needs the vendor FSBL for DDR. | 0002 |
-| Boot | typed over UART: `source /boot/po/po.scr`, no `saveenv`, no `boot.scr` edits | Zero writes to the stock path; any reset lands in stock. | 0002, 0008 |
+| Boot | typed over UART: `source /boot/po/<slot>.scr`, no `saveenv`, no `boot.scr` edits | Zero writes to the stock path; any reset lands in stock. | 0002, 0008 |
 | Slots | `/boot/po/{a,b}.itb` FIT, sha256-verified by `imxtract`; host trial + promote | No boot counter can persist under the constraints; rollback is host-orchestrated. | 0008 |
 | Kernel | vendor `linux-orangepi` 6.6-ky, `allnoconfig` + fragment + patches | Matches the firmware DT and drivers. Mainline lacks reset, watchdog and USB2 for K1. | 0003, 0005 |
 | Root | initrd in RAM, rebuilt from a verified, reproducible image every boot | Immutable without an on-disk root; nothing persists, nothing drifts. | 0008 |

@@ -1,7 +1,6 @@
-# /boot/po/po.scr: pick the slot (host override, else /boot/po/slot), verify its FIT parts and
-# boot them with /boot/po/secrets.cpio appended to the initrd (ADR 0008, 0009).
-# Env changes stay in RAM (no saveenv). 0x2c200000: not ${scriptaddr}, where this script runs.
-if test -z "${slot}"; then load mmc 0:1 0x2c200000 /boot/po/slot && env import -t 0x2c200000 ${filesize}; fi
+# /boot/po/<slot>.scr, sourced by board/boot.cmd with ${slot} set: verify the slot's FIT parts
+# and boot them with /boot/po/secrets.cpio appended to the initrd (ADR 0008, 0009).
+# Env changes stay in RAM (no saveenv).
 echo "PO slot=${slot}"
 setenv ok 0
 # imxtract checks each part's sha256 (verify defaults to on) and sets filesize

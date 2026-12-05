@@ -2,7 +2,7 @@
 
 ## Hard safety rules (never break these)
 1. **Never write to SPI-NOR** (`/dev/mtd*`). Never run `saveenv` in U-Boot. The vendor FSBL, OpenSBI and U-Boot stay as shipped.
-2. **Do not modify the stock boot path.** That means `/boot/boot.scr`, `boot.cmd`, `orangepiEnv.txt`, `Image`, `uInitrd` and `dtb/`. Experimental artifacts live only in `/boot/po/` (A/B FIT slots, ADR 0008) and are booted one-shot over UART (`tools/po boot`).
+2. **Do not modify the stock boot path.** That means `/boot/boot.scr`, `boot.cmd`, `orangepiEnv.txt`, `Image`, `uInitrd` and `dtb/`. Experimental artifacts live only in `/boot/po/` (A/B FIT slots with per-slot scripts, ADR 0008, 0012) and are booted one-shot over UART (`tools/po boot`).
 3. **Do not touch user data:** `/mnt` (NVMe) holds other projects. The stock Ubuntu, SSH (Tailscale), the UART bridge and the recovery path must keep working after every experiment.
 4. **No secrets or access details in git.** That covers IPs, hostnames, passwords, Wi-Fi credentials and keys. Put them in `local.env` (gitignored); future secrets go through SOPS/age (ROADMAP M5).
 5. **Ask the user before every reboot or power-affecting action** unless they have pre-approved a batch. Warm reboots hang about 1 in 4 times on the stock stack, and only a human can power-cycle the board.

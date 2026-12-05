@@ -43,7 +43,7 @@ tools/po boot m4                 # one-shot UART boot of the active slot, return
 |---|---|
 | `kernel/` | pinned kernel source (`source.env`), the config fragment on top of `allnoconfig`, and `patches/` applied to it |
 | `rootfs/` | `/init` and the `gen_init_cpio` list for the built-in initramfs |
-| `board/` | `boot.cmd` (typed over UART), `po.cmd` (slot selection script), `po.its` (FIT layout) |
+| `board/` | `boot.cmd` (typed over UART), `po.cmd` (per-slot boot script), `po.its` (FIT layout) |
 | `build.sh`, `Containerfile` | the whole build, run inside a pinned Debian snapshot container |
 | `tools/` | host side: `po` (entry point) and `uart.py` (boot and measure over the UART bridge) |
 | `results/` | raw measurements and UART logs |

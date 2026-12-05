@@ -51,11 +51,11 @@ Source: `../orangepi-rv2` reports.
     - Userspace ready in 1.34 s (median), max 1.36 s.
     - IP address in 7.34 s (median); p90 8.4 s, max 14.6 s (one slow DHCP).
   - Kernel `Image` alone is 6.4 MB (target < 10 MB). Initrd 3.6 MB.
-- [x] **M5 GitOps, signing and secrets** (2026-12-06, ADR 0009, 0010).
+- [x] **M5 GitOps, signing and secrets** (2026-12-06, ADR 0009, 0010, 0012).
   - **Secrets out of the image.** `po.itb` is device-neutral. Secrets live in git as one age-encrypted bundle, `secrets/device.env.age`, and reach the board as `/boot/po/secrets.cpio`, appended to the initrd at boot. `sops` is not in the Debian snapshot, and plain `age` covers four values.
   - **Cross-host reproducibility.** CI (GitHub Actions, amd64) rebuilt v0.1.0 byte-identical to the arm64 laptop build: all six artifacts.
   - **Signed releases.** The maintainer signs `SHA256SUMS` with `ssh-keygen -Y`. CI publishes only if its bytes match and the signature verifies, so it holds no secrets.
-  - **Pull and gate.** `tools/po pull v0.1.0`: stock Ubuntu downloaded the release, verified signature and sha256, and wrote the inactive slot; `tools/po try` promoted it. With a foreign signer key the pull aborted and the slot was untouched.
+  - **Pull and gate.** `tools/po pull v0.1.0`: stock Ubuntu downloaded the release, verified signature and sha256, and wrote the inactive slot; `tools/po try` promoted it. With a foreign signer key, `pull` exited 255. The inactive slot, which held a different image, kept its mtime and size, and the temp dir was removed.
 - [x] **M6 Observability** (2026-12-06, ADR 0011).
   - **Metrics endpoint.** `http://<board>:9100/cgi-bin/metrics` serves Prometheus text, from busybox `httpd` plus one sh script. 17 series, scraped over Wi-Fi at 7.7 s uptime.
   - **Health checks.** `tools/po try` gates on boot, network, SSH login, and records a metrics scrape.

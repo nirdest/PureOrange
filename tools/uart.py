@@ -75,7 +75,7 @@ def main():
     cmds = [l.strip() for l in open(os.environ.get("PO_CMDS", "board/boot.cmd"))]
     cmds = [l for l in cmds if l and not l.startswith("#")]
     if os.environ.get("PO_SLOT"):                      # trial a slot; /boot/po/slot unchanged
-        cmds.insert(-2, f"setenv slot {os.environ['PO_SLOT']}")
+        cmds.insert(1, f"setenv slot {os.environ['PO_SLOT']}")
     for i, line in enumerate(cmds):
         if line.startswith("setenv bootargs"):
             if measure:

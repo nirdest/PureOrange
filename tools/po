@@ -14,10 +14,9 @@ deploy) # FIT into the inactive slot (or $2). It carries the Wi-Fi PSK and SSH h
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot 2>/dev/null' | sed -n 's/^slot=//p')
         new=${2:-$( [ "$cur" = a ] && echo b || echo a )}
         scp -p out/po.itb out/po.scr "$PO_SSH:/tmp/"
-        ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && rm -f Image rv2.dtb \
-          && mv /tmp/po.itb $new.itb && mv /tmp/po.scr po.scr \
+        ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && mv /tmp/po.itb $new.itb && mv /tmp/po.scr $new.scr && rm -f po.scr \
           && { [ -s slot ] || echo slot=$new > slot; } && chown root:root * && chmod 600 * \
-          && sha256sum $new.itb po.scr && cat slot'"
+          && sha256sum $new.itb $new.scr && cat slot'"
         echo "deployed to slot $new (active: ${cur:-none}); tools/po try to trial and promote it" ;;
 secrets) # decrypt secrets/device.env.age in the container -> out/secrets.cpio -> board (root-only)
         podman run --rm -v "$PWD:/src" -v po-work:/work -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets.sh
@@ -40,7 +39,7 @@ pull)   # $2 = tag: the board (stock) downloads the release, checks signature + 
           for f in po.itb po.scr SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
           ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange -s SHA256SUMS.sig < SHA256SUMS
           grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c
-          sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/po.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
+          sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/$new.scr && rm -f /boot/po/po.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
 "
         echo "release $tag in slot $new (active: $cur); tools/po try to trial and promote it" ;;
 try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi and accepts SSH
