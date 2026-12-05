@@ -3,13 +3,14 @@
 A minimal, declarative, reproducible, immutable Linux OS. It is built from `allnoconfig` up: each feature is added only when a measurement justifies it.
 First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM).
 
-Status: **M4 done.**
+Status: **M5 done.**
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
 - It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and is reachable over SSH 7.8 s after kernel start.
 - It idles at 26 IRQ/s and 42–43 °C (stock: 597/s and 52.9 °C).
 - It passed 100/100 consecutive boots and returns to stock by itself.
+- Releases are signed and published only when CI (amd64) reproduces the laptop's (arm64) bytes; secrets live in git only age-encrypted.
 
-Next is M5 (CI, signing, secrets); see [ROADMAP.md](ROADMAP.md).
+Next is M6 (observability); see [ROADMAP.md](ROADMAP.md).
 
 | | stock Orange Pi Ubuntu | PureOrange M4 |
 |---|---|---|
@@ -29,6 +30,7 @@ cp local.env.example local.env   # board ssh, UART bridge, Wi-Fi credentials (ne
 tools/po image                   # build the pinned build container (once)
 tools/po build                   # -> out/po.itb (kernel + initrd + dtb), SHA256SUMS
 tools/po deploy                  # into the inactive slot /boot/po/{a,b}.itb (stock boot untouched)
+tools/po pull v0.1.0             # or: the board fetches a signed release into the inactive slot
 tools/po try                     # trial-boot it; promote only if it boots, joins Wi-Fi and takes SSH
 tools/po boot m4                 # one-shot UART boot of the active slot, return to stock
 ```

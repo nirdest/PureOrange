@@ -36,12 +36,12 @@ pull)   # $2 = tag: the board (stock) downloads the release, checks signature + 
         tag=${2:?usage: tools/po pull vX.Y.Z}
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p'); new=$( [ "$cur" = a ] && echo b || echo a )
         scp -q release/allowed_signers "$PO_SSH:/tmp/po_allowed_signers"
-        ssh "$PO_SSH" "set -e; d=\$(mktemp -d); cd \$d
+        ssh "$PO_SSH" "set -e; d=\$(mktemp -d); trap 'rm -rf \$d /tmp/po_allowed_signers' EXIT; cd \$d
           for f in po.itb po.scr SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
           ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange -s SHA256SUMS.sig < SHA256SUMS
           grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c
           sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/po.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
-          cd / && rm -rf \$d /tmp/po_allowed_signers"
+"
         echo "release $tag in slot $new (active: $cur); tools/po try to trial and promote it" ;;
 try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi and accepts SSH
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p')

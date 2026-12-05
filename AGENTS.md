@@ -30,13 +30,16 @@ Name patches `NNNN-...`, one logical change each, with the reason and the measur
 tools/po image     # (re)build the pinned build container
 tools/po build     # kernel, initrd, dtb -> out/po.itb (+ parts), prints sha256
 tools/po shell     # bash in the build container, cwd = kernel tree (/work/linux)
-tools/po deploy    # out/po.itb -> inactive slot /boot/po/{a,b}.itb (root-only: carries secrets)
+tools/po deploy    # out/po.itb -> inactive slot /boot/po/{a,b}.itb (local build, no release)
+tools/po secrets   # decrypt secrets/device.env.age (in the container) -> /boot/po/secrets.cpio
+tools/po release vX  # sign this build's sums, tag; CI publishes if its amd64 build matches
+tools/po pull vX   # the board downloads release vX, verifies it, writes the inactive slot
 tools/po try       # trial-boot the inactive slot; promote it after READY + NET + SSH login
 tools/po boot X    # one-shot boot of the active slot, probes, back to stock; log in results/uart/
 tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock
 ```
 Reproducibility check: wipe `/work/build`, `/work/rv`, `/work/usrc` and `/work/gen` in the `po-work` volume, rebuild, and check that `out/SHA256SUMS` is unchanged.
-`out/` holds the Wi-Fi PSK and the SSH host key: never publish it.
+Images are device-neutral. Secrets exist in plaintext only inside the container and in `/boot/po/secrets.cpio` (ADR 0009). Keys stay in `~/.config/pureorange/` (age identity, release signing key).
 
 ## Board facts that cost time to learn
 - U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
