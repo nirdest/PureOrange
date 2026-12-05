@@ -6,7 +6,7 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 (if that fails the 60 s watchdog armed by U-Boot is the fallback) -> wait for
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
-usage: tools/po boot [label] [settle_s measure_s]   env: PO_SSH, PO_UART (local.env)
+usage: tools/po boot [label] [settle_s measure_s]   env: PO_SSH, PO_UART (local.env), PO_FINAL
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, socket, subprocess, sys, time
@@ -83,7 +83,7 @@ def main():
         if measure:
             u.send(f"sleep {settle}; measure {measure}")
             t["measure"] = u.wait(b"PO-MEASURE", settle + measure + 60)
-        u.send("reboot -f")
+        u.send(os.environ.get("PO_FINAL", "reboot -f"))   # e.g. "killall -STOP watchdog"
     t["back_spl"] = u.wait(b"U-Boot SPL", 120)     # PMIC reboot, else WDT
     t["back_kernel"] = u.wait(b"Starting kernel", 60)
     ok = subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], "true"],

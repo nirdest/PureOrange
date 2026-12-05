@@ -11,4 +11,6 @@ echo "PO-READY uptime=${up}s" > /dev/kmsg
 # There is deliberately no way to disable it until a watchdog guards the board.
 t=$(sed -n 's/.*po\.reboot=\([0-9]*\).*/\1/p' /proc/cmdline)
 (sleep "${t:-90}"; echo "PO: auto reboot" > /dev/kmsg; reboot -f) &
+# Hardware net: a frozen kernel (or a killed feeder) resets the board in 15 s.
+[ -c /dev/watchdog ] && watchdog -T 15 -t 5 /dev/watchdog
 while :; do setsid cttyhack sh; done
