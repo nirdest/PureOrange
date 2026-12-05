@@ -1,6 +1,9 @@
 # /boot/po/<slot>.scr, sourced by board/boot.cmd with ${slot} set: verify the slot's FIT parts
 # and boot them with /boot/po/secrets.cpio appended to the initrd (ADR 0008, 0009).
 # Env changes stay in RAM (no saveenv).
+# bootargs belong to the image; the safety-critical ones (clk_ignore_unused, WDT open timeout,
+# panic reboot) are built into the kernel (rv2.config). ${po_args}: host experiments.
+setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=7 printk.time=1 ${po_args}
 echo "PO slot=${slot}"
 setenv ok 0
 # imxtract checks each part's sha256 (verify defaults to on) and sets filesize

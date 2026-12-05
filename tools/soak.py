@@ -5,10 +5,9 @@ The last cycle lets autoboot run into stock. usage: tools/po soak [N=100]
 """
 import gzip, json, os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from uart import Uart, STOP
+from uart import Uart, STOP, type_boot
 
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 100
-cmds = [l.strip() for l in open("board/boot.cmd") if l.strip() and not l.startswith("#")]
 log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-soak{n}.log"
 u = Uart(os.environ["PO_UART"], log)
 subprocess.Popen(["ssh", os.environ["PO_SSH"], "sudo -n systemctl reboot"],
@@ -22,11 +21,7 @@ for i in range(n + 1):
         break
     if not u.wait(b"Autoboot in", 30) or not u.wait(b"=> ", 10, poke=STOP):
         r["fail"] = "no prompt"; runs.append(r); continue
-    time.sleep(0.3)
-    for j, line in enumerate(cmds):
-        u.send(line)
-        if j < len(cmds) - 1:
-            u.wait(b"=> ", 30)
+    type_boot(u)
     k = u.wait(b"Starting kernel", 30)
     m = u.mark
     rdy = u.wait(b"PO-READY uptime=", 60)

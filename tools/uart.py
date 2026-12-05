@@ -7,7 +7,7 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
 usage: tools/po boot [label] [settle_s measure_s]
-env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS, PO_CMDS (U-Boot commands, default board/boot.cmd)
+env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT, PO_CMDS (default board/boot.cmd)
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, re, socket, subprocess, sys, time
@@ -58,6 +58,21 @@ class Uart:
     mark = 0
 
 
+def type_boot(u, slot=None, args=""):
+    """At the U-Boot prompt: clear stray stop keys, then type board/boot.cmd (ADR 0012).
+    Kernel bootargs live in the slot's script; args only append (po_args)."""
+    time.sleep(0.3)
+    u.s.sendall(b"\x03")              # a STOP key still in flight lands in the line ("ssetenv")
+    u.wait(b"=> ", 5)
+    cmds = [l.strip() for l in open(os.environ.get("PO_CMDS", "board/boot.cmd"))]
+    cmds = ([f"setenv po_args {args}".rstrip()] + ([f"setenv slot {slot}"] if slot else [])
+            + [l for l in cmds if l and not l.startswith("#")])
+    for i, line in enumerate(cmds):
+        u.send(line)
+        if i < len(cmds) - 1:                          # the last one boots
+            u.wait(b"=> ", 30)
+
+
 def main():
     label = sys.argv[1] if len(sys.argv) > 1 else "boot"
     settle, measure = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (0, 0)
@@ -71,19 +86,10 @@ def main():
     t["autoboot"] = u.wait(b"Autoboot in", 30)
     t["prompt"] = u.wait(b"=> ", 10, poke=STOP)
     assert t["prompt"], f"no U-Boot prompt; see {log}"
-    time.sleep(0.3)
-    cmds = [l.strip() for l in open(os.environ.get("PO_CMDS", "board/boot.cmd"))]
-    cmds = [l for l in cmds if l and not l.startswith("#")]
-    if os.environ.get("PO_SLOT"):                      # trial a slot; /boot/po/slot unchanged
-        cmds.insert(1, f"setenv slot {os.environ['PO_SLOT']}")
-    for i, line in enumerate(cmds):
-        if line.startswith("setenv bootargs"):
-            if measure:
-                line += f" po.reboot={settle + measure + 45}"
-            line += " " + os.environ.get("PO_ARGS", "")    # e.g. po.nowdt
-        u.send(line)
-        if i < len(cmds) - 1:                          # the last one boots
-            u.wait(b"=> ", 30)
+    args = os.environ.get("PO_ARGS", "")              # e.g. po.nowdt
+    if measure:
+        args += f" po.reboot={settle + measure + 45}"
+    type_boot(u, os.environ.get("PO_SLOT"), args.strip())   # PO_SLOT: trial; /boot/po/slot unchanged
     t["kernel"] = u.wait(b"Starting kernel", 30)
     t["ready"] = u.wait(b"PO-READY", 60)
     if t["ready"]:
@@ -123,6 +129,9 @@ def main():
     if m >= 0:
         print(u.buf[m:u.buf.find(b"\n", m)].decode(errors="replace").strip())
     print({k: (round(v, 2) if isinstance(v, float) else v) for k, v in t.items()})
+    if not ok:
+        print("WARNING: stock OS did not come back over ssh. If the UART is silent too, the board"
+              " is hung and needs a power cycle.", file=sys.stderr)
     if os.environ.get("PO_GATE"):
         sys.exit(0 if t["ready"] and t.get("ssh") else 1)
 
