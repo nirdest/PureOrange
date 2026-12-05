@@ -51,5 +51,4 @@ cp $O/.config config
 # pins its timestamp
 cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
 mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
-chmod 600 initrd.cpio po.itb             # they carry the Wi-Fi PSK and the SSH host key
 sha256sum Image initrd.cpio rv2.dtb po.itb po.scr config | tee SHA256SUMS

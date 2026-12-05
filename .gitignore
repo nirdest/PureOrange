@@ -1,4 +1,6 @@
 out/
 local.env
 __pycache__/
-secrets/
+# plaintext secrets never; the age-encrypted bundle is the source of truth (ADR 0009)
+secrets/*
+!secrets/device.env.age

@@ -5,12 +5,11 @@ set -eu
 cd "$(dirname "$0")/.."
 [ -f local.env ] && { set -a; . ./local.env; set +a; }
 IMG=localhost/pureorange-build
+AGE_KEY=${PO_AGE_KEY:-$HOME/.config/pureorange/age.key}   # never in the repo
 case "${1:-}" in
 image)  podman build -t $IMG -f Containerfile . ;;
 shell)  podman run -it --rm -v "$PWD:/src" -v po-work:/work -w /work/linux $IMG bash ;;
-build)  mkdir -p secrets   # authorized_keys: your own public key unless set already
-        [ -s secrets/authorized_keys ] || cp "${PO_PUBKEY:-$HOME/.ssh/id_ed25519.pub}" secrets/authorized_keys
-        podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
+build)  podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
 deploy) # FIT into the inactive slot (or $2). It carries the Wi-Fi PSK and SSH host key: root-only.
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot 2>/dev/null' | sed -n 's/^slot=//p')
         new=${2:-$( [ "$cur" = a ] && echo b || echo a )}
@@ -20,6 +19,11 @@ deploy) # FIT into the inactive slot (or $2). It carries the Wi-Fi PSK and SSH h
           && { [ -s slot ] || echo slot=$new > slot; } && chown root:root * && chmod 600 * \
           && sha256sum $new.itb po.scr && cat slot'"
         echo "deployed to slot $new (active: ${cur:-none}); tools/po try to trial and promote it" ;;
+secrets) # decrypt secrets/device.env.age in the container -> out/secrets.cpio -> board (root-only)
+        podman run --rm -v "$PWD:/src" -v po-work:/work -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets.sh
+        chmod 600 out/secrets.cpio; scp -p out/secrets.cpio "$PO_SSH:/tmp/"
+        ssh "$PO_SSH" "sudo -n sh -c 'mv /tmp/secrets.cpio /boot/po/ && chown root:root /boot/po/secrets.cpio && chmod 600 /boot/po/secrets.cpio'"
+        rm out/secrets.cpio; echo "secrets.cpio installed" ;;
 try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi and accepts SSH
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p')
         new=$( [ "$cur" = a ] && echo b || echo a )
@@ -28,5 +32,5 @@ try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi
         else    echo "slot $new failed the health gate; active slot stays $cur" >&2; exit 1; fi ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
 soak)   shift; exec python3 tools/soak.py "$@" ;;     # N reboots PO -> PO, then stock
-*)      echo "usage: $0 image|build|shell|deploy [a|b]|try|boot [label]|soak [N]" >&2; exit 2 ;;
+*)      echo "usage: $0 image|build|shell|deploy [a|b]|secrets|try|boot [label]|soak [N]" >&2; exit 2 ;;
 esac

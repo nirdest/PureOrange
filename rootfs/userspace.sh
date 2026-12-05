@@ -1,8 +1,7 @@
 #!/bin/sh
 # Build the static riscv64 userspace that busybox lacks: wpa_supplicant (WPA2) and
 # dropbear (SSH), from Debian sources pinned by the container snapshot (/opt/src).
-# Also generates per-device files from gitignored inputs (local.env, secrets/).
-# Called by build.sh; outputs in /work/rv (binaries) and /work/gen (generated files).
+# Called by build.sh; outputs in /work/rv (binaries); /work/gen/dropbearkey runs on the host.
 set -eu
 RV=/work/rv GEN=/work/gen S=/work/usrc
 CC=riscv64-linux-gnu-gcc
@@ -41,11 +40,3 @@ if [ ! -x $RV/dropbear ] || [ ! -x $GEN/dropbearkey ]; then
 fi
 
 ls /opt/src > $RV/.sources
-
-# Per-device inputs (never in git): Wi-Fi credentials, SSH host key, authorized keys.
-. /src/local.env
-mkdir -p /src/secrets
-[ -s /src/secrets/dropbear_ed25519_host_key ] ||
-	$GEN/dropbearkey -t ed25519 -f /src/secrets/dropbear_ed25519_host_key >/dev/null
-[ -s /src/secrets/authorized_keys ] || { echo "missing secrets/authorized_keys" >&2; exit 1; }
-printf 'network={\n\tssid="%s"\n\tpsk="%s"\n}\n' "$PO_WIFI_SSID" "$PO_WIFI_PSK" > $GEN/wpa_supplicant.conf

@@ -96,7 +96,7 @@ def main():
         t["net"] = u.wait(b"PO-NET ip=", 30)
         if t["net"]:                                   # health gate: a real login from here
             ip = u.buf[u.mark:u.buf.find(b" ", u.mark)].decode()
-            t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=secrets/known_hosts",
+            t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=board/known_hosts",
                                         "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
                                         f"root@{ip}", "true"]) == 0
         u.send(os.environ.get("PO_FINAL", "reboot -f"))   # e.g. "killall -STOP watchdog"

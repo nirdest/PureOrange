@@ -1,4 +1,5 @@
 # gen_init_cpio list (see linux/usr/gen_init_cpio.c). ${VARS} are set by build.sh.
+# Public: no per-device data. Secrets come in a second cpio (rootfs/secrets.list, ADR 0009).
 dir /dev 0755 0 0
 nod /dev/console 0600 0 0 c 5 1
 dir /proc 0755 0 0
@@ -14,11 +15,8 @@ file /lib/firmware/mt7601u.bin /opt/rv/usr/lib/firmware/mediatek/mt7601u.bin 064
 dir /etc 0755 0 0
 file /etc/passwd ${PO_SRC}/rootfs/passwd 0644 0 0
 file /etc/udhcpc.script ${PO_SRC}/rootfs/udhcpc.script 0755 0 0
-file /etc/wpa_supplicant.conf /work/gen/wpa_supplicant.conf 0600 0 0
 dir /etc/dropbear 0700 0 0
-file /etc/dropbear/dropbear_ed25519_host_key ${PO_SRC}/secrets/dropbear_ed25519_host_key 0600 0 0
 dir /root 0700 0 0
 dir /root/.ssh 0700 0 0
-file /root/.ssh/authorized_keys ${PO_SRC}/secrets/authorized_keys 0600 0 0
 file /bin/wpa_supplicant /work/rv/wpa_supplicant 0755 0 0
 file /bin/dropbear /work/rv/dropbear 0755 0 0
