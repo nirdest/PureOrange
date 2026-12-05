@@ -12,7 +12,7 @@ With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/mea
 """
 import os, re, socket, subprocess, sys, time
 
-PROBES = ["uname -a", "cat /proc/meminfo | head -5", "cat /proc/uptime",
+PROBES = ["uname -a", "grep -E '^(MemTotal|MemAvail|MemFree|Cached|Shmem|Slab|SUnrec|KernelStack|PageTables|AnonPages|Unevict|Percpu|Cma|Mlocked|Buffers)' /proc/meminfo; free", "cat /proc/uptime",
           "cat /sys/class/thermal/thermal_zone*/temp", "dmesg | tail -3", "ls /sys/class/net",
           "dmesg | grep -iE 'usb|mt7601|firmware|cfg80211|ehci' | tail -15"]
 STOP = b"s"                                   # CONFIG_AUTOBOOT_STOP_STR on the vendor U-Boot

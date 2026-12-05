@@ -3,27 +3,37 @@
 A minimal, declarative, reproducible, immutable Linux OS. It is built from `allnoconfig` up: each feature is added only when a measurement justifies it.
 First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM).
 
-Status: **M6 done.**
+Status: **M6 done, M7 (optimization) in progress.**
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
-- It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and is reachable over SSH 7.8 s after kernel start.
-- It idles at 26 IRQ/s and 42–43 °C (stock: 597/s and 52.9 °C).
-- It passed 100/100 consecutive boots and returns to stock by itself.
-- Releases are signed and published only when CI (amd64) reproduces the laptop's (arm64) bytes; secrets live in git only age-encrypted.
+- It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and is reachable over SSH about 7.5 s after kernel start.
+- It passed 100/100, then 20/20 after the M7 kernel trim, consecutive boots, and returns to stock by itself.
+- Releases are signed and published only when CI (amd64) reproduces the laptop's (arm64) bytes. Secrets live in git only age-encrypted.
+- It serves Prometheus metrics on port 9100 (unprivileged CGI).
 
-- It serves Prometheus metrics on port 9100.
-
-Next: power measurement (needs an external meter); see [ROADMAP.md](ROADMAP.md).
-
-| | stock Orange Pi Ubuntu | PureOrange M4 |
+| | stock Orange Pi Ubuntu | PureOrange (M7) |
 |---|---|---|
-| Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **6.4 MB** (+3.6 MB initrd with Wi-Fi + SSH) |
-| Kernel start → userspace | ~33 s (to graphical) | **1.3 s** |
-| Kernel start → SSH login | — | **7.8 s** (Wi-Fi, DHCP) |
-| Idle IRQs / temperature | 597/s, 52.9 °C | **26/s, 42–43 °C** |
-| Reboots in a row | 1 in 4 warm reboots hang | **100/100** |
-| RAM used after boot | ~470 MiB (with services) | **28 MB** |
-| Kernel config | 1725 `=y` / 700 `=m`, debug on | `allnoconfig` + [87 symbols](kernel/rv2.config) + [2 patches](kernel/patches), no modules |
-| Build | on-board, ~hours | in a container, ~2 min clean, reproducible sha256 |
+| Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **4.9 MB** (+3.6 MB initrd with Wi-Fi, SSH, metrics) |
+| Kernel start → userspace | ~33 s (to graphical) | **0.97 s** |
+| Kernel start → IP / SSH login | — | **7.5 s** median IP (Wi-Fi assoc + DHCP), SSH right after |
+| Idle IRQs / temperature | 597/s, 52.9 °C | **~180/s, 40.7–40.9 °C** (145/s are the USB Wi-Fi dongle) |
+| Reboots in a row | 1 in 4 warm reboots hang | **100/100**, then **20/20** after the M7 trim |
+| RAM, MemTotal − MemAvailable | ~470 MiB (with services) | **36 MB** (about 23 MB actually allocated; the rest is the kernel's free-page reserve) |
+| Kernel config | 1725 `=y` / 700 `=m`, debug on | `allnoconfig` + [93 symbols](kernel/rv2.config) + [2 patches](kernel/patches), no modules |
+| Build | on-board, ~hours | in a container, reproducible sha256 on arm64 and amd64 |
+
+Idle numbers: 60 s after a 120 s settle, no heatsink, room temperature not controlled. The M2 figures (26 IRQ/s, 42 °C) predate Wi-Fi.
+
+### Brief targets
+
+| Target | Result |
+|---|---|
+| Idle RAM < 100 MB (research < 30 MB) | met: 36 MB by the strict metric, ~23 MB allocated |
+| Kernel < 10 MB (research < 5 MB) | met: 4.9 MB |
+| Boot to SSH < 10 s | met: ~7.5 s from kernel start (U-Boot adds ~1.5 s after the 3 s autoboot) |
+| 100 reboots in a row | met: 100/100 |
+| Reproducible, no drift | met: byte-identical on two hosts; RAM root |
+| Idle < 40 °C | **not met**: 40.7–40.9 °C bare board, ambient unknown. Remaining levers: `clk_ignore_unused` (hangs without it, needs a clock bisect), a heatsink |
+| Power < 2 W | **not measured**: needs an external USB meter |
 
 ## Quick start
 
@@ -34,7 +44,7 @@ tools/po build                   # -> out/po.itb (kernel + initrd + dtb), SHA256
 tools/po deploy                  # into the inactive slot /boot/po/{a,b}.itb (stock boot untouched)
 tools/po pull v0.1.0             # or: the board fetches a signed release into the inactive slot
 tools/po try                     # trial-boot it; promote only if it boots, joins Wi-Fi and takes SSH
-tools/po boot m4                 # one-shot UART boot of the active slot, return to stock
+tools/po boot m7                 # one-shot UART boot of the active slot, return to stock
 ```
 
 ## Layout
