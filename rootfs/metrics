@@ -1,0 +1,20 @@
+#!/bin/sh
+# CGI for busybox httpd: Prometheus text format, node_exporter names where one exists.
+# Raw counters only; the scraper computes rates. No state, no daemon, no secrets.
+printf 'Content-Type: text/plain; version=0.0.4\r\n\r\n'
+awk '/^cpu /{print "node_cpu_seconds_total{mode=\"idle\"}", ($5+$6)/100; t=0; for(k=2;k<=NF;k++)t+=$k; print "po_cpu_seconds_total", t/100}
+     /^intr /{print "node_intr_total", $2} /^ctxt /{print "node_context_switches_total", $2}' /proc/stat
+awk '/^MemTotal/{print "node_memory_MemTotal_bytes", $2*1024} /^MemAvailable/{print "node_memory_MemAvailable_bytes", $2*1024}' /proc/meminfo
+read up _ < /proc/uptime; echo "po_uptime_seconds $up"
+read l1 l5 l15 _ < /proc/loadavg; echo "node_load1 $l1"; echo "node_load5 $l5"
+for z in /sys/class/thermal/thermal_zone*; do
+	[ -r $z/temp ] && echo "node_thermal_zone_temp{zone=\"${z##*zone}\",type=\"$(cat $z/type)\"} $(($(cat $z/temp) / 1000))"
+done
+for c in /sys/devices/system/cpu/cpufreq/policy*; do
+	[ -r $c/scaling_cur_freq ] && echo "node_cpu_scaling_frequency_hertz{policy=\"${c##*policy}\"} $(($(cat $c/scaling_cur_freq) * 1000))"
+done
+for d in /sys/class/net/*; do n=${d##*/}
+	echo "node_network_receive_bytes_total{device=\"$n\"} $(cat $d/statistics/rx_bytes)"
+	echo "node_network_transmit_bytes_total{device=\"$n\"} $(cat $d/statistics/tx_bytes)"
+done
+awk 'NR>2{sub(":","",$1); sub("\\.$","",$4); print "node_wifi_station_signal_dbm{device=\"" $1 "\"}", $4}' /proc/net/wireless 2>/dev/null

@@ -56,7 +56,12 @@ Source: `../orangepi-rv2` reports.
   - **Cross-host reproducibility.** CI (GitHub Actions, amd64) rebuilt v0.1.0 byte-identical to the arm64 laptop build: all six artifacts.
   - **Signed releases.** The maintainer signs `SHA256SUMS` with `ssh-keygen -Y`. CI publishes only if its bytes match and the signature verifies, so it holds no secrets.
   - **Pull and gate.** `tools/po pull v0.1.0`: stock Ubuntu downloaded the release, verified signature and sha256, and wrote the inactive slot; `tools/po try` promoted it. With a foreign signer key the pull aborted and the slot was untouched.
-- [ ] **M6 Observability.** Metrics endpoint, remote logs, health checks. Energy measurements with an external meter.
+- [x] **M6 Observability** (2026-12-06, ADR 0011).
+  - **Metrics endpoint.** `http://<board>:9100/cgi-bin/metrics` serves Prometheus text, from busybox `httpd` plus one sh script. 17 series, scraped over Wi-Fi at 7.7 s uptime.
+  - **Health checks.** `tools/po try` gates on boot, network, SSH login, and records a metrics scrape.
+  - **Open, needs hardware or a collector.**
+    - Power (< 2 W target) needs an external USB meter.
+    - Remote logs need a syslog collector (`syslogd -R`).
 - [ ] **Later.**
   - Mainline kernel (≥ 7.2) once reset, watchdog and USB2 land.
   - Compressed `Image`, kernel size work below 3 MB.

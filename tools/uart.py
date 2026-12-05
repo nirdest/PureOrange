@@ -99,6 +99,13 @@ def main():
             t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=board/known_hosts",
                                         "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
                                         f"root@{ip}", "true"]) == 0
+            try:                                       # M6: scrape the metrics endpoint over Wi-Fi
+                import urllib.request
+                m = urllib.request.urlopen(f"http://{ip}:9100/cgi-bin/metrics", timeout=5).read().decode()
+                t["metrics"] = len(m.splitlines())
+                u.log.write(f"[metrics]\n{m}\n")
+            except OSError as e:
+                t["metrics"] = f"error {e}"
         u.send(os.environ.get("PO_FINAL", "reboot -f"))   # e.g. "killall -STOP watchdog"
     t["back_spl"] = u.wait(b"U-Boot SPL", 120)     # PMIC reboot, else WDT
     t["back_kernel"] = u.wait(b"Starting kernel", 60)

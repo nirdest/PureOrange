@@ -19,6 +19,7 @@ grep -q po.nowdt /proc/cmdline || watchdog -T 15 -t 5 /dev/watchdog
 # dropbear needs no address: listen now, reachable as soon as DHCP completes.
 ip link set lo up
 dropbear -s -r /etc/dropbear/dropbear_ed25519_host_key
+httpd -p 9100 -h /www              # GET /cgi-bin/metrics: Prometheus text (M6)
 (
 	for i in $(seq 40); do [ -e /sys/class/net/wlan0 ] && break; sleep 0.5; done
 	read up _ < /proc/uptime; echo "PO-WLAN uptime=${up}s" > /dev/kmsg

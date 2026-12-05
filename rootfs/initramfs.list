@@ -9,6 +9,9 @@ dir /tmp 1777 0 0
 file /bin/busybox ${PO_BUSYBOX} 0755 0 0
 file /init ${PO_SRC}/rootfs/init 0755 0 0
 file /bin/measure ${PO_SRC}/rootfs/measure 0755 0 0
+dir /www 0755 0 0
+dir /www/cgi-bin 0755 0 0
+file /www/cgi-bin/metrics ${PO_SRC}/rootfs/metrics 0755 0 0
 dir /lib 0755 0 0
 dir /lib/firmware 0755 0 0
 file /lib/firmware/mt7601u.bin /opt/rv/usr/lib/firmware/mediatek/mt7601u.bin 0644 0 0

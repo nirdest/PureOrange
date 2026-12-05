@@ -1,6 +1,6 @@
 # Architecture
 
-## Today (M5)
+## Today (M6)
 
 ```
  host (laptop or CI)                         Orange Pi RV2
@@ -36,11 +36,12 @@
 | Recovery | SoC watchdog from probe (patch 0002), `/init` auto-reboot | Every hang returns to stock without a human. | 0002 |
 | Build | pinned OCI container, `podman` or CI | Same bits on arm64 laptop and amd64 CI. | 0004 |
 | Secrets | age bundle in git → `secrets.cpio` beside the image | Images stay public and device-neutral. | 0009 |
+| Metrics | busybox `httpd` + CGI, Prometheus text on :9100 | No agent binary, no state, no idle cost. | 0011 |
 | Delivery | maintainer-signed sums, CI publishes on match, board pulls | No CI secrets; two independent builds must agree. | 0010 |
 
 ## Target (M6+), added only when measured as needed
 
 - **Persistent state.** Not needed yet: the whole root, `/var` included, lives in RAM. When it is, the user chooses where it lives (a new partition, the NVMe, or the stock root), since each carries risk to their data.
 - **Unattended boot.** Booting PureOrange without the laptop needs a slot selector in the stock boot path, which only the user can authorize (ADR 0008).
-- **Observability.** The device exports a compact metrics endpoint (node-exporter-like, or a pushed textfile). Logs go off-device. Heavy processing happens elsewhere.
+- **Observability.** Remote logs (`syslogd -R`) once a collector exists. Power from an external meter.
 - **Connectivity.** Wi-Fi today (no cable at the board). Ethernet (`X1_EMAC`) when a cable is available: no firmware, no secrets.

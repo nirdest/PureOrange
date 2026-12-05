@@ -3,14 +3,16 @@
 A minimal, declarative, reproducible, immutable Linux OS. It is built from `allnoconfig` up: each feature is added only when a measurement justifies it.
 First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM).
 
-Status: **M5 done.**
+Status: **M6 done.**
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
 - It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and is reachable over SSH 7.8 s after kernel start.
 - It idles at 26 IRQ/s and 42–43 °C (stock: 597/s and 52.9 °C).
 - It passed 100/100 consecutive boots and returns to stock by itself.
 - Releases are signed and published only when CI (amd64) reproduces the laptop's (arm64) bytes; secrets live in git only age-encrypted.
 
-Next is M6 (observability); see [ROADMAP.md](ROADMAP.md).
+- It serves Prometheus metrics on port 9100.
+
+Next: power measurement (needs an external meter); see [ROADMAP.md](ROADMAP.md).
 
 | | stock Orange Pi Ubuntu | PureOrange M4 |
 |---|---|---|
