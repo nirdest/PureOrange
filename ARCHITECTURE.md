@@ -1,6 +1,6 @@
 # Architecture
 
-## Today (M6)
+## Today (M7)
 
 ```
  host (laptop or CI)                         Orange Pi RV2
@@ -13,10 +13,10 @@
    allnoconfig + kernel/rv2.config                  │ slot (a|b) → source /boot/po/<slot>.scr
    rootfs/userspace.sh: static wpa_supplicant,      │ imxtract /boot/po/<slot>.itb (sha256 per part)
      dropbear (Debian sources)                      ▼
-   initrd (gen_init_cpio: busybox + those)    Linux 6.6 (6.4 MB) + initrd in RAM (3.6 MB)
+   initrd (gen_init_cpio: busybox + those)    Linux 6.6 (4.9 MB) + initrd in RAM (3.6 MB)
      │  secrets/device.env.age → secrets.cpio       │ + /boot/po/secrets.cpio appended /init: watchdog feeder, Wi-Fi, DHCP, dropbear
      ▼                                              ▼
- out/po.itb  po.scr  SHA256SUMS                SSH on Wi-Fi at ~7.8 s
+ out/po.itb  po.scr  SHA256SUMS                SSH on Wi-Fi at ~7.5 s
      │ release: signed sums, CI reproduces (amd64)  │
      │ tools/po pull/deploy → inactive slot         │ reboot -f (PMIC), WDT, or /init timer
      │ tools/po try → health gate → promote         ▼
