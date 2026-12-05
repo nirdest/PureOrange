@@ -1,0 +1,37 @@
+# Rebuild on amd64 and require the same bytes the maintainer built on arm64 (release/SHA256SUMS).
+# On a v* tag: check the maintainer's signature over those sums and publish the release.
+# No secrets are involved: images are device-neutral (ADR 0009), signing happens on the laptop (ADR 0010).
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: write          # only used by the release step, on tags
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container (pinned base + Debian snapshot)
+        run: docker build -t pureorange-build -f Containerfile .
+      - name: Build artifacts
+        run: docker run --rm -v "$PWD:/src" -v po-work:/work pureorange-build sh /src/build.sh
+      - name: Sums
+        run: cat out/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Same bytes as the maintainer's arm64 build
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: diff release/SHA256SUMS out/SHA256SUMS
+      - name: Verify the maintainer's signature over the sums
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n pureorange -s release/SHA256SUMS.sig < release/SHA256SUMS
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp release/SHA256SUMS release/SHA256SUMS.sig out/
+          cd out && gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+            --notes "Device-neutral PureOrange image; byte-identical on amd64 CI and the arm64 maintainer build. Verify: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n pureorange -s SHA256SUMS.sig < SHA256SUMS" \
+            po.itb po.scr SHA256SUMS SHA256SUMS.sig

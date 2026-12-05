@@ -24,6 +24,25 @@ secrets) # decrypt secrets/device.env.age in the container -> out/secrets.cpio -
         chmod 600 out/secrets.cpio; scp -p out/secrets.cpio "$PO_SSH:/tmp/"
         ssh "$PO_SSH" "sudo -n sh -c 'mv /tmp/secrets.cpio /boot/po/ && chown root:root /boot/po/secrets.cpio && chmod 600 /boot/po/secrets.cpio'"
         rm out/secrets.cpio; echo "secrets.cpio installed" ;;
+release) # $2 = vX.Y.Z: record and sign the sums of this build; CI must reproduce them to publish
+        tag=${2:?usage: tools/po release vX.Y.Z}
+        [ -z "$(git status --porcelain)" ] || { echo "commit your changes first" >&2; exit 1; }
+        "$0" build >/dev/null
+        cp out/SHA256SUMS release/SHA256SUMS
+        ssh-keygen -q -Y sign -f "${PO_RELEASE_KEY:-$HOME/.config/pureorange/release_ed25519}" -n pureorange release/SHA256SUMS
+        git add release && git commit -qm "release: $tag" && git tag -a "$tag" -m "$tag" && git push -q origin HEAD "$tag"
+        echo "pushed $tag; CI publishes it once its amd64 build matches release/SHA256SUMS" ;;
+pull)   # $2 = tag: the board (stock) downloads the release, checks signature + sha256, writes the inactive slot
+        tag=${2:?usage: tools/po pull vX.Y.Z}
+        cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p'); new=$( [ "$cur" = a ] && echo b || echo a )
+        scp -q release/allowed_signers "$PO_SSH:/tmp/po_allowed_signers"
+        ssh "$PO_SSH" "set -e; d=\$(mktemp -d); cd \$d
+          for f in po.itb po.scr SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
+          ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange -s SHA256SUMS.sig < SHA256SUMS
+          grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c
+          sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/po.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
+          cd / && rm -rf \$d /tmp/po_allowed_signers"
+        echo "release $tag in slot $new (active: $cur); tools/po try to trial and promote it" ;;
 try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi and accepts SSH
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p')
         new=$( [ "$cur" = a ] && echo b || echo a )
@@ -32,5 +51,5 @@ try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi
         else    echo "slot $new failed the health gate; active slot stays $cur" >&2; exit 1; fi ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
 soak)   shift; exec python3 tools/soak.py "$@" ;;     # N reboots PO -> PO, then stock
-*)      echo "usage: $0 image|build|shell|deploy [a|b]|secrets|try|boot [label]|soak [N]" >&2; exit 2 ;;
+*)      echo "usage: $0 image|build|shell|deploy [a|b]|secrets|release vX|pull vX|try|boot [label]|soak [N]" >&2; exit 2 ;;
 esac
