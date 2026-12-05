@@ -64,6 +64,7 @@ Source: `../orangepi-rv2` reports.
     - Remote logs need a syslog collector (`syslogd -R`).
 - [ ] **M7 Optimize** (2026-12-06, in progress). Each step passed `tools/po try` (boot, Wi-Fi, SSH, metrics), and the result passed 20/20 consecutive boots.
   - **Done.**
+    - Recovery net: `/init` freezes the watchdog feeder before `reboot -f`, so a CPU wedged in the kernel still ends in a WDT reset (m7-wedge).
     - Kernel `Image` shrank 6.4 → 4.9 MB, and PO-READY 1.34 → 0.97 s. The changes: `EXPERT` (allnoconfig drops default-on BLOCK, IO_URING, AIO, VT, SLUB_DEBUG…), `-Os`, no signed-regdb RSA, no vector.
     - httpd runs as uid 65534.
     - `measure` reports the top IRQ sources.
@@ -71,7 +72,7 @@ Source: `../orangepi-rv2` reports.
     - Removing `clk_ignore_unused`: the kernel hangs at the unused-clock disable.
     - `nr_cpus=4`: the difference was within noise.
   - **Open.**
-    - Bisect the clock `clk_ignore_unused` protects (needs `DEBUG_FS` clk_summary).
+    - Unused-clock gating. The vendor CCU leaves CPU-cluster and DDR clocks unclaimed, and it hangs reading `ssp2_sec_clk` (m7-clkdbg). This needs a CCU patch marking those clocks critical first.
     - Coalesce the dongle's ~145 xHCI IRQ/s (`imod-interval-ns`).
     - `freq_list` for faster Wi-Fi association.
     - Power with an external meter.
