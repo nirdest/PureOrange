@@ -1,0 +1,11 @@
+#!/bin/sh
+# busybox udhcpc hook: configure the lease, report readiness. No DNS yet (not needed for SSH).
+case $1 in
+deconfig) ip addr flush dev "$interface"; ip link set "$interface" up ;;
+bound|renew)
+	ip addr flush dev "$interface"
+	ip addr add "$ip/${mask:-24}" dev "$interface"
+	[ -n "${router:-}" ] && ip route replace default via "${router%% *}" dev "$interface"
+	read up _ < /proc/uptime
+	echo "PO-NET ip=$ip uptime=${up}s" > /dev/kmsg ;;
+esac

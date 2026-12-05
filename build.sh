@@ -19,6 +19,8 @@ for p in /src/kernel/patches/*.patch; do
 		am -q --committer-date-is-author-date "$p"
 done
 
+sh /src/rootfs/userspace.sh
+
 export ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu-
 export KBUILD_BUILD_TIMESTAMP="@$KERNEL_EPOCH" KBUILD_BUILD_USER=pureorange \
 	KBUILD_BUILD_HOST=pureorange KBUILD_BUILD_VERSION=1 SOURCE_DATE_EPOCH=$KERNEL_EPOCH

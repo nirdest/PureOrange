@@ -11,3 +11,14 @@ file /bin/measure ${PO_SRC}/rootfs/measure 0755 0 0
 dir /lib 0755 0 0
 dir /lib/firmware 0755 0 0
 file /lib/firmware/mt7601u.bin /opt/rv/usr/lib/firmware/mediatek/mt7601u.bin 0644 0 0
+dir /etc 0755 0 0
+file /etc/passwd ${PO_SRC}/rootfs/passwd 0644 0 0
+file /etc/udhcpc.script ${PO_SRC}/rootfs/udhcpc.script 0755 0 0
+file /etc/wpa_supplicant.conf /work/gen/wpa_supplicant.conf 0600 0 0
+dir /etc/dropbear 0700 0 0
+file /etc/dropbear/dropbear_ed25519_host_key ${PO_SRC}/secrets/dropbear_ed25519_host_key 0600 0 0
+dir /root 0700 0 0
+dir /root/.ssh 0700 0 0
+file /root/.ssh/authorized_keys ${PO_SRC}/secrets/authorized_keys 0600 0 0
+file /bin/wpa_supplicant /work/rv/wpa_supplicant 0755 0 0
+file /bin/dropbear /work/rv/dropbear 0755 0 0

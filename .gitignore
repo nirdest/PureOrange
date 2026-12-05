@@ -1,3 +1,4 @@
 out/
 local.env
 __pycache__/
+secrets/

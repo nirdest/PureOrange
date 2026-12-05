@@ -4,12 +4,14 @@ FROM docker.io/library/debian:trixie-slim@sha256:65d15c0ac2dd6639a130a05ffaf36b9
 ARG SNAPSHOT=20261201T000000Z
 RUN rm -f /etc/apt/sources.list.d/* \
  && echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/${SNAPSHOT} trixie main non-free-firmware" > /etc/apt/sources.list \
+ && echo "deb-src [check-valid-until=no] http://snapshot.debian.org/archive/debian/${SNAPSHOT} trixie main" >> /etc/apt/sources.list \
  && dpkg --add-architecture riscv64 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      gcc libc6-dev libssl-dev make bc bison flex git ca-certificates gcc-riscv64-linux-gnu \
+      gcc libc6-dev libssl-dev make bc bison flex git ca-certificates gcc-riscv64-linux-gnu libc6-dev-riscv64-cross pkgconf dpkg-dev xz-utils bzip2 \
  && cd /tmp && apt-get download busybox-static:riscv64 \
  && dpkg-deb -x busybox-static_*_riscv64.deb /opt/rv \
  && apt-get download firmware-mediatek \
  && dpkg-deb --fsys-tarfile firmware-mediatek_*.deb | tar -x -C /opt/rv ./usr/lib/firmware/mediatek/mt7601u.bin \
+ && mkdir -p /opt/src && cd /opt/src && apt-get source --download-only wpa dropbear \
  && rm -rf /var/lib/apt/lists/* /tmp/*

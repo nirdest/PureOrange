@@ -8,9 +8,12 @@ IMG=localhost/pureorange-build
 case "${1:-}" in
 image)  podman build -t $IMG -f Containerfile . ;;
 shell)  podman run -it --rm -v "$PWD:/src" -v po-work:/work -w /work/linux $IMG bash ;;
-build)  podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
-deploy) scp out/Image out/rv2.dtb "$PO_SSH:/tmp/"
-        ssh "$PO_SSH" 'sudo -n mkdir -p /boot/po && sudo -n mv /tmp/Image /tmp/rv2.dtb /boot/po/ && cd /boot/po && sha256sum Image rv2.dtb' ;;
+build)  mkdir -p secrets   # authorized_keys: your own public key unless set already
+        [ -s secrets/authorized_keys ] || cp "${PO_PUBKEY:-$HOME/.ssh/id_ed25519.pub}" secrets/authorized_keys
+        podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
+deploy) # Image embeds Wi-Fi PSK and the SSH host key: root-only on the board
+        umask 077; scp out/Image out/rv2.dtb "$PO_SSH:/tmp/"
+        ssh "$PO_SSH" 'sudo -n sh -c "install -d -m 700 /boot/po && mv /tmp/Image /tmp/rv2.dtb /boot/po/ && chown root:root /boot/po/* && chmod 600 /boot/po/* && sha256sum /boot/po/Image /boot/po/rv2.dtb"' ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
 *)      echo "usage: $0 image|build|shell|deploy|boot [label]" >&2; exit 2 ;;
 esac

@@ -4,6 +4,7 @@
 /bin/busybox --install -s /bin
 mount -t proc proc /proc
 mount -t sysfs sys /sys
+mkdir -p /dev/pts && mount -t devpts devpts /dev/pts
 read up _ < /proc/uptime
 # /dev/kmsg: lands in dmesg and on the console even if the tty path breaks
 echo "PO-READY uptime=${up}s" > /dev/kmsg
@@ -14,4 +15,12 @@ t=$(sed -n 's/.*po\.reboot=\([0-9]*\).*/\1/p' /proc/cmdline)
 # Hardware net: a frozen kernel (or a killed feeder) resets the board in 15 s.
 # po.nowdt (test only): leave it unfed; watchdog.open_timeout then resets the board.
 grep -q po.nowdt /proc/cmdline || watchdog -T 15 -t 5 /dev/watchdog
+# Network (M3): wlan0 appears once USB has enumerated the dongle (~3 s).
+(
+	for i in $(seq 40); do [ -e /sys/class/net/wlan0 ] && break; sleep 0.5; done
+	ip link set lo up
+	wpa_supplicant -B -i wlan0 -D wext -c /etc/wpa_supplicant.conf
+	udhcpc -b -S -i wlan0 -s /etc/udhcpc.script
+	dropbear -s -r /etc/dropbear/dropbear_ed25519_host_key
+) &
 while :; do setsid cttyhack sh; done

@@ -9,7 +9,7 @@ stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 usage: tools/po boot [label] [settle_s measure_s]   env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
-import os, socket, subprocess, sys, time
+import os, re, socket, subprocess, sys, time
 
 PROBES = ["uname -a", "cat /proc/meminfo | head -5", "cat /proc/uptime",
           "cat /sys/class/thermal/thermal_zone*/temp", "dmesg | tail -3", "ls /sys/class/net",
@@ -31,7 +31,8 @@ class Uart:
             return
         if d:
             self.buf += d
-            self.log.write(f"[{time.monotonic() - self.t0:8.3f}] {d.decode(errors='replace')!r}\n")
+            txt = re.sub(r"192\.168\.\d+\.", "<lan>.", d.decode(errors="replace"))  # logs are public
+            self.log.write(f"[{time.monotonic() - self.t0:8.3f}] {txt!r}\n")
             self.log.flush()
 
     def wait(self, pat, timeout, poke=None):
