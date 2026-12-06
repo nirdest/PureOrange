@@ -5,7 +5,7 @@ First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM
 
 Status: **M7 done** (open items in [ROADMAP.md](ROADMAP.md): power, incl. patch 0003's effect; xHCI IRQ coalescing).
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
-- It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and is reachable over SSH about 7.5 s after kernel start.
+- It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and has an IP about 7.4 s after kernel start (soak median, `PO-NET`); a first SSH login was measured at 7.8 s (M3).
 - It passed 100/100, then 20/20 after the M7 kernel trim, consecutive boots, and returns to stock by itself.
 - Releases are signed and published only when CI (amd64) reproduces the laptop's (arm64) bytes. Secrets live in git only age-encrypted.
 - It serves Prometheus metrics on port 9100 (unprivileged CGI).
@@ -14,7 +14,7 @@ Status: **M7 done** (open items in [ROADMAP.md](ROADMAP.md): power, incl. patch 
 |---|---|---|
 | Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **4.9 MB** (+3.6 MB initrd with Wi-Fi, SSH, metrics) |
 | Kernel start → userspace | ~33 s (to graphical) | **0.97 s** |
-| Kernel start → IP / SSH login | — | **7.5 s** median IP (Wi-Fi assoc + DHCP), SSH right after |
+| Kernel start → IP / SSH login | — | **7.4 s** median IP (`PO-NET`, soak; max 8.9 s); SSH login 7.8 s (one M3 run) |
 | Idle IRQs / temperature | 597/s, 52.9 °C | **~180/s, 40.7–40.9 °C** (145/s are the USB Wi-Fi dongle) |
 | Reboots in a row | 1 in 4 warm reboots hang | **100/100**, then **20/20** after the M7 trim |
 | RAM, MemTotal − MemAvailable | ~470 MiB (with services) | **36 MB** (about 23 MB actually allocated; the rest is the kernel's free-page reserve) |
@@ -30,7 +30,7 @@ Idle numbers: 60 s after a 120 s settle, no heatsink, room temperature not contr
 | Idle RAM < 100 MB | met: 36 MB (MemTotal − MemAvailable) |
 | Research: idle RAM < 30 MB | **not met** by that metric (36 MB); about 23 MB is actually allocated, the rest is the kernel's free-page reserve |
 | Kernel < 10 MB (research < 5 MB) | both met: 4.9 MB |
-| Boot to SSH < 10 s | met: ~7.5 s from kernel start (U-Boot adds ~1.5 s after the 3 s autoboot) |
+| Boot to SSH < 10 s | met: IP at 7.4 s median, SSH login at 7.8 s, from kernel start (U-Boot adds ~1.5 s after the 3 s autoboot) |
 | 100 reboots in a row | met: 100/100 |
 | Reproducible, no drift | met: byte-identical on two hosts; RAM root |
 | Idle < 40 °C | **not met**: 40.7–40.9 °C bare board, ambient unknown. Gating the 21 unused clocks (patch 0003) measured no thermal gain. Remaining levers: a heatsink, Ethernet instead of the USB Wi-Fi dongle |

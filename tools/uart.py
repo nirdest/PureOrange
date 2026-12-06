@@ -3,7 +3,7 @@
 
 Flow: reboot stock OS over ssh -> spam the U-Boot stop string -> type
 board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
-(if that fails the 60 s watchdog armed by U-Boot is the fallback) -> wait for
+(if that fails, the SoC watchdog resets the board, ADR 0013) -> wait for
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
 usage: tools/po boot [label] [settle_s measure_s]
@@ -60,6 +60,17 @@ class Uart:
     mark = 0
 
 
+def stock_back(tries=31):
+    """True once stock Ubuntu answers ssh (it needs ~60 s after the kernel starts)."""
+    for i in range(tries):
+        if subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], "true"],
+                           stderr=subprocess.DEVNULL) == 0:
+            return True
+        if i < tries - 1:
+            time.sleep(5)
+    return False
+
+
 def type_boot(u, slot=None, args=""):
     """At the U-Boot prompt: clear stray stop keys, then type board/boot.cmd (ADR 0012).
     Kernel bootargs live in the slot's script; args only append (po_args)."""
@@ -71,8 +82,10 @@ def type_boot(u, slot=None, args=""):
             + [l for l in cmds if l and not l.startswith("#")])
     for i, line in enumerate(cmds):
         u.send(line)
-        if i < len(cmds) - 1:                          # the last one boots
-            u.wait(b"=> ", 30)
+        if i < len(cmds) - 1 and not u.wait(b"=> ", 30):   # the last one boots
+            u.send("reset")                            # lost sync: back to stock, never a prompt
+            return False
+    return True
 
 
 def main():
@@ -93,7 +106,8 @@ def main():
     args = os.environ.get("PO_ARGS", "")              # e.g. po.nowdt
     if measure:
         args += f" po.reboot={settle + measure + 45}"
-    type_boot(u, os.environ.get("PO_SLOT"), args.strip())   # PO_SLOT: trial; /boot/po/slot unchanged
+    if not type_boot(u, os.environ.get("PO_SLOT"), args.strip()):   # PO_SLOT: trial; slot file unchanged
+        sys.exit(f"U-Boot did not answer a command; sent reset; see {log}")
     t["kernel"] = u.wait(b"Starting kernel", 30)
     k = u.mark                       # kmsg markers below may print during probes or measure
     t["ready"] = u.wait(b"PO-READY", 60, since=k)
@@ -120,14 +134,7 @@ def main():
         u.send(os.environ.get("PO_FINAL", "reboot -f"))   # e.g. "killall -STOP watchdog"
     t["back_spl"] = u.wait(b"U-Boot SPL", 120)     # PMIC reboot, else WDT
     t["back_kernel"] = u.wait(b"Starting kernel", 60)
-    ok = subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], "true"],
-                         stderr=subprocess.DEVNULL) == 0
-    for _ in range(30):                           # stock OS needs ~60 s to ssh
-        if ok:
-            break
-        time.sleep(5)
-        ok = subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], "true"],
-                             stderr=subprocess.DEVNULL) == 0
+    ok = stock_back()
     t["stock_ssh"] = ok
     print(log)
     m = u.buf.rfind(b"PO-MEASURE secs")

@@ -7,17 +7,31 @@ cd "$(dirname "$0")/.."
 [ -f local.env ] && { set -a; . ./local.env; set +a; }
 IMG=localhost/pureorange-build
 AGE_KEY=${PO_AGE_KEY:-$HOME/.config/pureorange/age.key}   # never in the repo
+# Active slot on the board: a, b, or empty on a fresh board (no slot file). Anything else, or
+# an ssh failure, aborts before anything is written.
+active() {
+	v=$(ssh "$PO_SSH" "sudo -n sh -c 'if [ -e /boot/po/slot ]; then cat /boot/po/slot; else echo slot=; fi'")
+	case $v in slot=a|slot=b|slot=) echo "${v#slot=}" ;; *) echo "bad /boot/po/slot: '$v'" >&2; exit 1 ;; esac
+}
+other() { [ "$1" = a ] && echo b || echo a; }   # a fresh board gets a first
+# Install a FIT + script pair (already in $2/) as slot $1. $1.ok, the pair's sha256, is written
+# last: tools/po try trials only a slot whose pair is complete and intact. Never the slot file.
+install_slot() {
+	ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && rm -f $1.ok \
+	  && mv $2/po.itb $1.itb && mv $2/po.scr $1.scr && chown root:root $1.* && chmod 600 $1.* \
+	  && sha256sum $1.itb $1.scr > $1.ok && cat $1.ok'"
+}
 case "${1:-}" in
 image)  podman build -t $IMG -f Containerfile . ;;
 shell)  podman run -it --rm -v "$PWD:/src" -v po-work:/work -w /work/linux $IMG bash ;;
 build)  podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
-deploy) # FIT + script into the inactive slot (or $2). Device-neutral; root-only like the rest of /boot/po.
-        cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot 2>/dev/null' | sed -n 's/^slot=//p')
-        new=${2:-$( [ "$cur" = a ] && echo b || echo a )}
-        scp -p out/po.itb out/po.scr "$PO_SSH:/tmp/"
-        ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && mv /tmp/po.itb $new.itb && mv /tmp/po.scr $new.scr \
-          && { [ -s slot ] || echo slot=$new > slot; } && chown root:root * && chmod 600 * \
-          && sha256sum $new.itb $new.scr && cat slot'"
+deploy) # FIT + script into the inactive slot (or $2, never the active one). Device-neutral.
+        cur=$(active); new=${2:-$(other "$cur")}
+        case $new in a|b) ;; *) echo "slot must be a or b" >&2; exit 2;; esac
+        [ "$new" != "$cur" ] || { echo "slot $new is active: refusing to overwrite it" >&2; exit 1; }
+        ssh "$PO_SSH" 'rm -rf /tmp/po-up && mkdir /tmp/po-up'
+        scp -q out/po.itb out/po.scr "$PO_SSH:/tmp/po-up/"
+        install_slot "$new" /tmp/po-up
         echo "deployed to slot $new (active: ${cur:-none}); tools/po try to trial and promote it" ;;
 secrets) # decrypt secrets/device.env.age in the container, stream the cpio to the board (root-only);
         # set -o pipefail is not POSIX: write to a temp name and rename only if both ends succeeded
@@ -39,21 +53,22 @@ release) # $2 = vX.Y.Z: record and sign the sums of this build; CI must reproduc
 pull)   # $2 = tag (>= v0.4.1, signed for that tag): the board (stock) downloads it, checks the
         # signature and sha256, writes the inactive slot
         tag=${2:?usage: tools/po pull vX.Y.Z}
-        cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p'); new=$( [ "$cur" = a ] && echo b || echo a )
+        cur=$(active); new=$(other "$cur")
         scp -q release/allowed_signers "$PO_SSH:/tmp/po_allowed_signers"
-        ssh "$PO_SSH" "set -e; d=\$(mktemp -d); trap 'rm -rf \$d /tmp/po_allowed_signers' EXIT; cd \$d
+        ssh "$PO_SSH" "set -e; trap 'rm -f /tmp/po_allowed_signers' EXIT; rm -rf /tmp/po-up; mkdir /tmp/po-up; cd /tmp/po-up
           for f in po.itb po.scr SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
           ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange-$tag -s SHA256SUMS.sig < SHA256SUMS
-          grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c
-          sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/$new.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
-"
+          grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c"
+        install_slot "$new" /tmp/po-up
         echo "release $tag in slot $new (active: $cur); tools/po try to trial and promote it" ;;
-try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi and accepts SSH
-        cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p')
-        new=$( [ "$cur" = a ] && echo b || echo a )
+try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi, accepts SSH and
+        # hands back to stock. Refuses a slot whose FIT + script pair is incomplete.
+        cur=$(active); new=$(other "$cur")
+        ssh "$PO_SSH" "sudo -n sh -c 'cd /boot/po && sha256sum -c --quiet $new.ok'" \
+          || { echo "slot $new has no complete, intact pair: deploy or pull first" >&2; exit 1; }
         if PO_SLOT=$new PO_GATE=1 python3 tools/uart.py "try-$new"; then
                 ssh "$PO_SSH" "echo slot=$new | sudo -n tee /boot/po/slot"; echo "promoted slot $new"
-        else    echo "slot $new failed the health gate; active slot stays $cur" >&2; exit 1; fi ;;
+        else    echo "slot $new failed the health gate; active slot stays ${cur:-none}" >&2; exit 1; fi ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
 soak)   shift; exec python3 tools/soak.py "$@" ;;     # N reboots PO -> PO, then stock
 *)      echo "usage: $0 image|build|shell|deploy [a|b]|secrets|secrets-set KEY|release vX|pull vX|try|boot [label]|soak [N]" >&2; exit 2 ;;

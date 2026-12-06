@@ -7,8 +7,8 @@ RV=/work/rv S=/work/usrc
 CC=riscv64-linux-gnu-gcc
 mkdir -p $RV $S
 # binaries are cached; any change to the sources, this script (options, flags) or the
-# toolchain invalidates them
-key=$( { ls /opt/src; cat "$0"; $CC --version; } | sha256sum)
+# toolchain or static libc invalidates them
+key=$( { ls /opt/src; cat "$0"; $CC --version; dpkg-query -W libc6-dev-riscv64-cross; } | sha256sum)
 [ "$(cat $RV/.key 2>/dev/null)" = "$key" ] || rm -f $RV/* $RV/.sources
 
 # wpa_supplicant: WEXT driver (no libnl), internal crypto (no OpenSSL), WPA-PSK only.

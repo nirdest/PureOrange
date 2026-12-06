@@ -6,7 +6,8 @@ set -eu
 K=/work/linux O=/work/build
 
 # Source is pinned by commit hash: git verifies content, no tarball checksum to babysit.
-if [ "$(git -C $K rev-parse HEAD 2>/dev/null)" != "$KERNEL_REV" ]; then
+# HEAD is our last patch after a build, so test for the pinned commit, not HEAD.
+if ! git -C $K cat-file -e "$KERNEL_REV^{commit}" 2>/dev/null; then
 	rm -rf $K && git init -q $K
 	git -C $K fetch -q --depth 1 "$KERNEL_URL" "$KERNEL_REV"
 	git -C $K -c advice.detachedHead=false checkout -q FETCH_HEAD
@@ -52,4 +53,5 @@ cp $O/.config config
 # pins its timestamp
 cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
 mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
-sha256sum Image initrd.cpio rv2.dtb po.itb po.scr config | tee SHA256SUMS
+sha256sum Image initrd.cpio rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
+cat SHA256SUMS

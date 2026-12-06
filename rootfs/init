@@ -9,7 +9,7 @@ read up _ < /proc/uptime
 # /dev/kmsg: lands in dmesg and on the console even if the tty path breaks
 echo "PO-READY uptime=${up}s" > /dev/kmsg
 # Experimental boots always return to stock (PMIC restart): po.reboot=SECS, default 90.
-# There is deliberately no way to disable it until a watchdog guards the board.
+# The board must never stay in an experiment unattended (ADR 0008): there is no way to disable it.
 t=$(sed -n 's/.*po\.reboot=\([0-9]*\).*/\1/p' /proc/cmdline)
 # Freeze the watchdog feeder first: if a CPU is wedged in the kernel, reboot -f hangs
 # waiting for it (m7-clksum), and the SoC WDT then resets the board within ~20 s.

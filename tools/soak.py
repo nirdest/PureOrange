@@ -5,7 +5,7 @@ The last cycle lets autoboot run into stock. usage: tools/po soak [N=100]
 """
 import gzip, json, os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from uart import Uart, STOP, type_boot
+from uart import Uart, STOP, type_boot, stock_back
 
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-soak{n}.log"
@@ -18,11 +18,13 @@ for i in range(n + 1):
     if not r["spl"]:
         r["fail"] = "no SPL"; runs.append(r); break
     if i == n:                                     # done: let autoboot go to stock
+        r["stock"] = stock_back(); runs.append(r)
         break
     if not u.wait(b"Autoboot in", 30) or not u.wait(b"=> ", 10, poke=STOP):
         u.send("reset")                            # never leave U-Boot sitting at a prompt
         r["fail"] = "no prompt"; runs.append(r); continue
-    type_boot(u)
+    if not type_boot(u):
+        r["fail"] = "u-boot sync"; runs.append(r); continue
     k = u.wait(b"Starting kernel", 30)
     m = u.mark
     rdy = u.wait(b"PO-READY uptime=", 60, since=m)
@@ -37,10 +39,11 @@ for i in range(n + 1):
     runs.append(r)
     print(i, r, flush=True)
 
+final = runs.pop() if runs and "stock" in runs[-1] else {"stock": False}
 ok = [r for r in runs if "fail" not in r]
 ready = sorted(r["ready_s"] for r in ok); net = sorted(r["net_s"] for r in ok)
 summary = {"date": time.strftime("%Y-%m-%d"), "label": f"soak{n}", "boots": n, "pass": len(ok),
-           "fail": [r for r in runs if "fail" in r],
+           "fail": [r for r in runs if "fail" in r], "stock_back": final["stock"],
            "ready_s_median": ready[len(ready) // 2] if ready else None, "ready_s_max": max(ready, default=None),
            "net_s_median": net[len(net) // 2] if net else None, "net_s_max": max(net, default=None)}
 print(json.dumps(summary))
@@ -50,3 +53,5 @@ u.log.close()
 with open(log, "rb") as a, gzip.open(log + ".gz", "wb") as b:   # ~30 KB per boot
     shutil.copyfileobj(a, b)
 os.remove(log)
+# a series passes only if every boot passed and the board handed back to stock
+sys.exit(0 if len(ok) == n and final["stock"] else 1)

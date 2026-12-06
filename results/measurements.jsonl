@@ -44,3 +44,4 @@
 {"date": "2026-12-07", "label": "soak20", "boots": 20, "pass": 20, "fail": [], "ready_s_median": 0.96, "ready_s_max": 0.96, "net_s_median": 7.42, "net_s_max": 8.94}
 {"date": "2026-12-07", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "ready_s_median": 0.96, "ready_s_max": 0.96, "net_s_median": 7.44, "net_s_max": 8.44}
 {"date":"2026-12-07","label":"m8-measure","settle_s":120,"secs":60,"intr_ps":189,"ctxt_ps":325,"idle_pct":99,"temp_avg_mc":42166,"temp_max_mc":43000,"mem_used_kb":35488,"note":"after review fixes (ADR 0015): elapsed-time rates, hottest-zone max; PO-NET now detected in measure runs (was None); 10/10 soak; hex PSK from the streamed secrets cpio"}
+{"date": "2026-12-07", "label": "soak3", "boots": 3, "pass": 3, "fail": [], "stock_back": true, "ready_s_median": 0.96, "ready_s_max": 0.96, "net_s_median": 7.4, "net_s_max": 7.42}
