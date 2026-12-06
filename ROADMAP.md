@@ -73,7 +73,7 @@ Source: `../orangepi-rv2` reports.
     - Removing `clk_ignore_unused`: the kernel hangs at the unused-clock disable.
     - `nr_cpus=4`: the difference was within noise.
   - **Open.**
-    - Re-test unused-clock gating (ADR 0014, commit 225e771) with a power meter. It works, but showed no thermal gain.
+    - Unused-clock gating. The vendor CCU leaves CPU-cluster and DDR clocks unclaimed, and it hangs reading `ssp2_sec_clk` (m7-clkdbg). This needs a CCU patch marking those clocks critical first.
     - Coalesce the dongle's ~145 xHCI IRQ/s (`imod-interval-ns`).
     - `freq_list` for faster Wi-Fi association.
     - Power with an external meter.
