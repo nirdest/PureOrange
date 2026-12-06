@@ -41,12 +41,12 @@ Idle numbers: 60 s after a 120 s settle, no heatsink, room temperature not contr
 ```sh
 cp local.env.example local.env   # board ssh and UART bridge addresses (never committed)
 tools/po image                   # build the pinned build container (once)
-printf %s "$psk" | tools/po secrets-set WIFI_PSK   # edit the age bundle (also WIFI_SSID,
-                                 #   SSH_HOST_KEY_B64, AUTHORIZED_KEYS); key in ~/.config/pureorange
+printf %s "$pass" | tools/po secrets-set WIFI_PSK  # edit the age bundle (also WIFI_SSID,
+                                 #   SSH_HOST_KEY, AUTHORIZED_KEYS); key in ~/.config/pureorange
 tools/po build                   # -> out/po.itb (kernel + initrd + dtb), SHA256SUMS
 tools/po secrets                 # install the decrypted bundle as /boot/po/secrets.cpio
 tools/po deploy                  # into the inactive slot /boot/po/{a,b}.{itb,scr} (stock untouched)
-tools/po pull v0.3.0             # or: the board fetches a signed release (v0.3.0 or later)
+tools/po pull v0.4.1             # or: the board fetches a release signed for that tag (>= v0.4.1)
 tools/po try                     # trial-boot it; promote only if it boots, joins Wi-Fi and takes SSH
 tools/po boot m7                 # one-shot UART boot of the active slot, return to stock
 ```

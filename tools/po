@@ -2,6 +2,7 @@
 # Host entry point. Board addresses live in local.env (gitignored), e.g.
 #   PO_SSH=user@host      PO_UART=host:port
 set -eu
+(set -o pipefail) 2>/dev/null && set -o pipefail   # bash/zsh/new dash: a failed producer fails the pipe
 cd "$(dirname "$0")/.."
 [ -f local.env ] && { set -a; . ./local.env; set +a; }
 IMG=localhost/pureorange-build
@@ -10,20 +11,21 @@ case "${1:-}" in
 image)  podman build -t $IMG -f Containerfile . ;;
 shell)  podman run -it --rm -v "$PWD:/src" -v po-work:/work -w /work/linux $IMG bash ;;
 build)  podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
-deploy) # FIT into the inactive slot (or $2). It carries the Wi-Fi PSK and SSH host key: root-only.
+deploy) # FIT + script into the inactive slot (or $2). Device-neutral; root-only like the rest of /boot/po.
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot 2>/dev/null' | sed -n 's/^slot=//p')
         new=${2:-$( [ "$cur" = a ] && echo b || echo a )}
         scp -p out/po.itb out/po.scr "$PO_SSH:/tmp/"
-        ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && mv /tmp/po.itb $new.itb && mv /tmp/po.scr $new.scr && rm -f po.scr \
+        ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && mv /tmp/po.itb $new.itb && mv /tmp/po.scr $new.scr \
           && { [ -s slot ] || echo slot=$new > slot; } && chown root:root * && chmod 600 * \
           && sha256sum $new.itb $new.scr && cat slot'"
         echo "deployed to slot $new (active: ${cur:-none}); tools/po try to trial and promote it" ;;
-secrets) # decrypt secrets/device.env.age in the container -> out/secrets.cpio -> board (root-only)
-        podman run --rm -v "$PWD:/src" -v po-work:/work -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets.sh
-        chmod 600 out/secrets.cpio; scp -p out/secrets.cpio "$PO_SSH:/tmp/"
-        ssh "$PO_SSH" "sudo -n sh -c 'mv /tmp/secrets.cpio /boot/po/ && chown root:root /boot/po/secrets.cpio && chmod 600 /boot/po/secrets.cpio'"
-        rm out/secrets.cpio; echo "secrets.cpio installed" ;;
-secrets-set) # $2 = KEY, value on stdin, e.g. printf %s "$psk" | tools/po secrets-set WIFI_PSK
+secrets) # decrypt secrets/device.env.age in the container, stream the cpio to the board (root-only);
+        # set -o pipefail is not POSIX: write to a temp name and rename only if both ends succeeded
+        podman run --rm -v "$PWD:/src" -v po-work:/work -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets.sh \
+          | ssh "$PO_SSH" "sudo -n sh -c 'umask 077; cat > /boot/po/secrets.cpio.new && [ -s /boot/po/secrets.cpio.new ]'"
+        ssh "$PO_SSH" "sudo -n sh -c 'cpio -it < /boot/po/secrets.cpio.new 2>/dev/null | grep -q authorized_keys && mv /boot/po/secrets.cpio.new /boot/po/secrets.cpio'"
+        echo "secrets.cpio installed" ;;
+secrets-set) # $2 = KEY, raw value on stdin: printf %s "$pass" | tools/po secrets-set WIFI_PSK
         podman run --rm -i -v "$PWD:/src" -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets-set.sh "${2:?usage: tools/po secrets-set KEY < value}" ;;
 release) # $2 = vX.Y.Z: record and sign the sums of this build; CI must reproduce them to publish
         tag=${2:?usage: tools/po release vX.Y.Z}
@@ -31,19 +33,19 @@ release) # $2 = vX.Y.Z: record and sign the sums of this build; CI must reproduc
         "$0" build >/dev/null
         cp out/SHA256SUMS release/SHA256SUMS
         rm -f release/SHA256SUMS.sig   # ssh-keygen would stop to ask before overwriting
-        ssh-keygen -q -Y sign -f "${PO_RELEASE_KEY:-$HOME/.config/pureorange/release_ed25519}" -n pureorange release/SHA256SUMS
+        ssh-keygen -q -Y sign -f "${PO_RELEASE_KEY:-$HOME/.config/pureorange/release_ed25519}" -n "pureorange-$tag" release/SHA256SUMS   # tag in the namespace: no replaying old releases
         git add release && git commit -qm "release: $tag" && git tag -a "$tag" -m "$tag" && git push -q origin HEAD "$tag"
         echo "pushed $tag; CI publishes it once its amd64 build matches release/SHA256SUMS" ;;
-pull)   # $2 = tag: the board (stock) downloads the release, checks signature + sha256, writes the inactive slot
+pull)   # $2 = tag (>= v0.4.1, signed for that tag): the board (stock) downloads it, checks the
+        # signature and sha256, writes the inactive slot
         tag=${2:?usage: tools/po pull vX.Y.Z}
         cur=$(ssh "$PO_SSH" 'sudo -n cat /boot/po/slot' | sed -n 's/^slot=//p'); new=$( [ "$cur" = a ] && echo b || echo a )
         scp -q release/allowed_signers "$PO_SSH:/tmp/po_allowed_signers"
         ssh "$PO_SSH" "set -e; d=\$(mktemp -d); trap 'rm -rf \$d /tmp/po_allowed_signers' EXIT; cd \$d
           for f in po.itb po.scr SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
-          ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange -s SHA256SUMS.sig < SHA256SUMS
+          ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange-$tag -s SHA256SUMS.sig < SHA256SUMS
           grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c
-          grep -q 'setenv bootargs' po.scr || { echo 'release predates v0.3.0: its kernel lacks the built-in recovery nets and its script the bootargs board/boot.cmd needs (ADR 0013)' >&2; exit 1; }
-          sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/$new.scr && rm -f /boot/po/po.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
+          sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/$new.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
 "
         echo "release $tag in slot $new (active: $cur); tools/po try to trial and promote it" ;;
 try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi and accepts SSH

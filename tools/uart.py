@@ -7,7 +7,7 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
 usage: tools/po boot [label] [settle_s measure_s]
-env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT, PO_CMDS (default board/boot.cmd)
+env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, re, socket, subprocess, sys, time
@@ -40,14 +40,15 @@ class Uart:
             self.log.write(f"[{time.monotonic() - self.t0:8.3f}] {txt!r}\n")
             self.log.flush()
 
-    def wait(self, pat, timeout, poke=None):
-        """Read until pat appears after the current mark; return elapsed host time or None."""
+    def wait(self, pat, timeout, poke=None, since=None):
+        """Read until pat appears after the mark (or after `since`, for console messages that
+        may arrive while we wait for something else); return elapsed host time or None."""
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             if poke:
                 self.s.sendall(poke)
             self.pump()
-            i = self.buf.find(pat, self.mark)
+            i = self.buf.find(pat, self.mark if since is None else since)
             if i >= 0:
                 self.mark = i + len(pat)
                 return time.monotonic() - self.t0
@@ -65,7 +66,7 @@ def type_boot(u, slot=None, args=""):
     time.sleep(0.3)
     u.s.sendall(b"\x03")              # a STOP key still in flight lands in the line ("ssetenv")
     u.wait(b"=> ", 5)
-    cmds = [l.strip() for l in open(os.environ.get("PO_CMDS", "board/boot.cmd"))]
+    cmds = [l.strip() for l in open("board/boot.cmd")]
     cmds = ([f"setenv po_args {args}".rstrip()] + ([f"setenv slot {slot}"] if slot else [])
             + [l for l in cmds if l and not l.startswith("#")])
     for i, line in enumerate(cmds):
@@ -86,13 +87,16 @@ def main():
     t["spl"] = u.wait(b"U-Boot SPL", 360)   # a hung stock shutdown: its WDT fires late
     t["autoboot"] = u.wait(b"Autoboot in", 30)
     t["prompt"] = u.wait(b"=> ", 10, poke=STOP)
-    assert t["prompt"], f"no U-Boot prompt; see {log}"
+    if not t["prompt"]:              # U-Boot may still have stopped: never leave it at a prompt
+        u.send("reset")
+        sys.exit(f"no U-Boot prompt; sent reset; see {log}")
     args = os.environ.get("PO_ARGS", "")              # e.g. po.nowdt
     if measure:
         args += f" po.reboot={settle + measure + 45}"
     type_boot(u, os.environ.get("PO_SLOT"), args.strip())   # PO_SLOT: trial; /boot/po/slot unchanged
     t["kernel"] = u.wait(b"Starting kernel", 30)
-    t["ready"] = u.wait(b"PO-READY", 60)
+    k = u.mark                       # kmsg markers below may print during probes or measure
+    t["ready"] = u.wait(b"PO-READY", 60, since=k)
     if t["ready"]:
         for p in PROBES:
             u.send(p)
@@ -100,7 +104,7 @@ def main():
         if measure:
             u.send(f"sleep {settle}; measure {measure}")
             t["measure"] = u.wait(b"PO-MEASURE", settle + measure + 60)
-        t["net"] = u.wait(b"PO-NET ip=", 30)
+        t["net"] = u.wait(b"PO-NET ip=", 30, since=k)
         if t["net"]:                                   # health gate: a real login from here
             ip = u.buf[u.mark:u.buf.find(b" ", u.mark)].decode()
             t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=board/known_hosts",
@@ -134,7 +138,8 @@ def main():
         print("WARNING: stock OS did not come back over ssh. If the UART is silent too, the board"
               " is hung and needs a power cycle.", file=sys.stderr)
     if os.environ.get("PO_GATE"):
-        sys.exit(0 if t["ready"] and t.get("ssh") else 1)
+        # promote only a version that booted, took a real login and handed back to stock
+        sys.exit(0 if t["ready"] and t.get("ssh") and ok else 1)
 
 
 if __name__ == "__main__":

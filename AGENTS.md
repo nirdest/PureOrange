@@ -32,9 +32,9 @@ tools/po build     # kernel, initrd, dtb -> out/po.itb (+ parts), prints sha256
 tools/po shell     # bash in the build container, cwd = kernel tree (/work/linux)
 tools/po deploy    # out/po.itb -> inactive slot /boot/po/{a,b}.itb (local build, no release)
 tools/po secrets-set KEY  # value on stdin: re-encrypt secrets/device.env.age in the container
-tools/po secrets   # decrypt secrets/device.env.age (in the container) -> /boot/po/secrets.cpio
+tools/po secrets   # decrypt secrets/device.env.age in the container, stream it to /boot/po/secrets.cpio (never on the host disk)
 tools/po release vX  # sign this build's sums, tag; CI publishes if its amd64 build matches
-tools/po pull vX   # the board downloads release vX (>= v0.3.0), verifies it, writes the inactive slot
+tools/po pull vX   # the board downloads release vX (>= v0.4.1, signed for that tag), verifies it, writes the inactive slot
 tools/po try       # trial-boot the inactive slot; promote it after READY + NET + SSH login
 tools/po boot X    # one-shot boot of the active slot, probes, back to stock; log in results/uart/
 tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock

@@ -1,17 +1,19 @@
 #!/bin/sh
-# CGI for busybox httpd: Prometheus text format, node_exporter names where one exists.
-# Raw counters only; the scraper computes rates. No state, no daemon, no secrets.
+# CGI for busybox httpd: Prometheus text format with node_exporter's names and labels, so its
+# dashboards and recording rules work. Raw counters only; the scraper computes rates.
+# No state, no daemon, no secrets. Only po_uptime_seconds is our own (there is no RTC).
 printf 'Content-Type: text/plain; version=0.0.4\r\n\r\n'
-awk '/^cpu /{print "node_cpu_seconds_total{mode=\"idle\"}", ($5+$6)/100; t=0; for(k=2;k<=NF;k++)t+=$k; print "po_cpu_seconds_total", t/100}
+awk 'BEGIN{split("user nice system idle iowait irq softirq steal", m, " ")}
+     /^cpu[0-9]/{c=substr($1,4); for(k=1;k<=8;k++) printf "node_cpu_seconds_total{cpu=\"%s\",mode=\"%s\"} %.2f\n", c, m[k], $(k+1)/100}
      /^intr /{print "node_intr_total", $2} /^ctxt /{print "node_context_switches_total", $2}' /proc/stat
 awk '/^MemTotal/{print "node_memory_MemTotal_bytes", $2*1024} /^MemAvailable/{print "node_memory_MemAvailable_bytes", $2*1024}' /proc/meminfo
 read up _ < /proc/uptime; echo "po_uptime_seconds $up"
-read l1 l5 l15 _ < /proc/loadavg; echo "node_load1 $l1"; echo "node_load5 $l5"
+read l1 l5 l15 _ < /proc/loadavg; echo "node_load1 $l1"; echo "node_load5 $l5"; echo "node_load15 $l15"
 for z in /sys/class/thermal/thermal_zone*; do
-	[ -r $z/temp ] && echo "node_thermal_zone_temp{zone=\"${z##*zone}\",type=\"$(cat $z/type)\"} $(($(cat $z/temp) / 1000))"
+	[ -r $z/temp ] && awk -v z=${z##*zone} -v t="$(cat $z/type)" '{printf "node_thermal_zone_temp{type=\"%s\",zone=\"%s\"} %.3f\n", t, z, $1/1000}' $z/temp
 done
-for c in /sys/devices/system/cpu/cpufreq/policy*; do
-	[ -r $c/scaling_cur_freq ] && echo "node_cpu_scaling_frequency_hertz{policy=\"${c##*policy}\"} $(($(cat $c/scaling_cur_freq) * 1000))"
+for c in /sys/devices/system/cpu/cpu[0-9]*; do
+	[ -r $c/cpufreq/scaling_cur_freq ] && echo "node_cpu_scaling_frequency_hertz{cpu=\"${c##*cpu}\"} $(($(cat $c/cpufreq/scaling_cur_freq) * 1000))"
 done
 for d in /sys/class/net/*; do n=${d##*/}
 	echo "node_network_receive_bytes_total{device=\"$n\"} $(cat $d/statistics/rx_bytes)"

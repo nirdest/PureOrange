@@ -25,7 +25,7 @@ jobs:
         run: diff release/SHA256SUMS out/SHA256SUMS
       - name: Verify the maintainer's signature over the sums
         if: startsWith(github.ref, 'refs/tags/v')
-        run: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n pureorange -s release/SHA256SUMS.sig < release/SHA256SUMS
+        run: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n "pureorange-$GITHUB_REF_NAME" -s release/SHA256SUMS.sig < release/SHA256SUMS
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -33,5 +33,5 @@ jobs:
         run: |
           mkdir dist && cp out/po.itb out/po.scr release/SHA256SUMS release/SHA256SUMS.sig dist/   # out/ is root-owned
           cd dist && gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
-            --notes "Device-neutral PureOrange image; byte-identical on amd64 CI and the arm64 maintainer build. Verify: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n pureorange -s SHA256SUMS.sig < SHA256SUMS" \
+            --notes "Device-neutral PureOrange image; byte-identical on amd64 CI and the arm64 maintainer build. Verify: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n pureorange-$GITHUB_REF_NAME -s SHA256SUMS.sig < SHA256SUMS" \
             po.itb po.scr SHA256SUMS SHA256SUMS.sig

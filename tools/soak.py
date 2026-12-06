@@ -20,13 +20,14 @@ for i in range(n + 1):
     if i == n:                                     # done: let autoboot go to stock
         break
     if not u.wait(b"Autoboot in", 30) or not u.wait(b"=> ", 10, poke=STOP):
+        u.send("reset")                            # never leave U-Boot sitting at a prompt
         r["fail"] = "no prompt"; runs.append(r); continue
     type_boot(u)
     k = u.wait(b"Starting kernel", 30)
     m = u.mark
-    rdy = u.wait(b"PO-READY uptime=", 60)
+    rdy = u.wait(b"PO-READY uptime=", 60, since=m)
     r["ready_s"] = float(u.buf[u.mark:u.buf.find(b"s", u.mark)]) if rdy else None
-    net = u.wait(b"PO-NET ip=", 30) and u.wait(b"uptime=", 2)
+    net = u.wait(b"PO-NET ip=", 30, since=m) and u.wait(b"uptime=", 2)
     r["net_s"] = float(u.buf[u.mark:u.buf.find(b"s", u.mark)]) if net else None
     r["wdt"] = b"because of SoC watchdog reset" in u.buf[m:u.mark] and b"not because" not in u.buf[m:u.mark]
     if not (k and rdy and net) or r["wdt"]:
