@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Sun, 6 Dec 2026 17:56:04 +0000
+Subject: [PATCH] clk: ky-x1: keep CPU, CCI, DDR and secure clocks out of
+ clk_disable_unused
+
+No DT consumer claims the CPU cluster, CCI-550 and DDR clocks, so
+clk_disable_unused gated them, and reading the APBC2 secure-domain gates
+from S-mode hangs the bus. The board then hung at 'Disabling unused
+clocks' unless booted with clk_ignore_unused, which keeps every clock the
+firmware left on running.
+
+Mark exactly those clocks CLK_IGNORE_UNUSED. Measured on Orange Pi RV2
+(PureOrange m7-clk*): with this patch and without clk_ignore_unused, 21
+unused clocks are gated (PLL3 and PLL1 dividers, PCIe1, DMA, QSPI, SDH0/2,
+HDMI, TWSI4-7) and the board boots, joins Wi-Fi and accepts SSH.
+---
+ drivers/clk/ky/ccu-ky-x1.c | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/drivers/clk/ky/ccu-ky-x1.c b/drivers/clk/ky/ccu-ky-x1.c
+index a2e3dacea..91a7fb031 100644
+--- a/drivers/clk/ky/ccu-ky-x1.c
++++ b/drivers/clk/ky/ccu-ky-x1.c
+@@ -1626,6 +1626,29 @@ int ccu_common_init(struct clk_hw * hw, struct ky_x1_clk *clk_info)
+ 	return 0;
+ }
+ 
++/*
++ * No DT consumer claims these, yet they must keep running: the CPU clusters, the
++ * CCI-550 interconnect and the DDR controller and its frequency levels. The APBC2
++ * secure-domain gates also hang the bus when read from S-mode. Mark them
++ * CLK_IGNORE_UNUSED so clk_disable_unused never touches them, and the kernel can
++ * gate every other unused clock without clk_ignore_unused on the command line.
++ */
++static bool x1_keep_running(int id)
++{
++	switch (id) {
++	case CLK_CCI550:
++	case CLK_CPU_C0_HI: case CLK_CPU_C0_CORE: case CLK_CPU_C0_ACE: case CLK_CPU_C0_TCM:
++	case CLK_CPU_C1_HI: case CLK_CPU_C1_CORE: case CLK_CPU_C1_ACE:
++	case CLK_DPLL1: case CLK_DPLL2: case CLK_DDR:
++	case CLK_DFC_LVL0: case CLK_DFC_LVL1: case CLK_DFC_LVL2: case CLK_DFC_LVL3:
++	case CLK_DFC_LVL4: case CLK_DFC_LVL5: case CLK_DFC_LVL6: case CLK_DFC_LVL7:
++	case CLK_SEC_UART1: case CLK_SEC_SSP2: case CLK_SEC_TWSI3: case CLK_SEC_RTC:
++	case CLK_SEC_TIMERS0: case CLK_SEC_KPC: case CLK_SEC_GPIO:
++		return true;
++	}
++	return false;
++}
++
+ int ky_ccu_probe(struct device_node *node, struct ky_x1_clk *clk_info,
+ 		    struct clk_hw_onecell_data *hw_clks)
+ {
+@@ -1639,6 +1662,8 @@ int ky_ccu_probe(struct device_node *node, struct ky_x1_clk *clk_info,
+ 			continue;
+ 
+ 		ccu_common_init(hw, clk_info);
++		if (x1_keep_running(i))	/* hws[] is indexed by clock id */
++			((struct clk_init_data *)hw->init)->flags |= CLK_IGNORE_UNUSED;
+ 		name = hw->init->name;
+ 
+ 		ret = of_clk_hw_register(node, hw);
