@@ -3,7 +3,7 @@
 A minimal, declarative, reproducible, immutable Linux OS. It is built from `allnoconfig` up: each feature is added only when a measurement justifies it.
 First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM).
 
-Status: **M7 done** (open items in [ROADMAP.md](ROADMAP.md): clock gating, power, xHCI IRQ coalescing).
+Status: **M7 done** (open items in [ROADMAP.md](ROADMAP.md): power, incl. patch 0003's effect; xHCI IRQ coalescing).
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
 - It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and is reachable over SSH about 7.5 s after kernel start.
 - It passed 100/100, then 20/20 after the M7 kernel trim, consecutive boots, and returns to stock by itself.
@@ -33,7 +33,7 @@ Idle numbers: 60 s after a 120 s settle, no heatsink, room temperature not contr
 | Boot to SSH < 10 s | met: ~7.5 s from kernel start (U-Boot adds ~1.5 s after the 3 s autoboot) |
 | 100 reboots in a row | met: 100/100 |
 | Reproducible, no drift | met: byte-identical on two hosts; RAM root |
-| Idle < 40 °C | **not met**: 40.7–40.9 °C bare board, ambient unknown. Remaining levers: `clk_ignore_unused` (hangs without it, needs a clock bisect), a heatsink |
+| Idle < 40 °C | **not met**: 40.7–40.9 °C bare board, ambient unknown. Gating the 21 unused clocks (patch 0003) measured no thermal gain. Remaining levers: a heatsink, Ethernet instead of the USB Wi-Fi dongle |
 | Power < 2 W | **not measured**: needs an external USB meter |
 
 ## Quick start

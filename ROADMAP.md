@@ -64,16 +64,16 @@ Source: `../orangepi-rv2` reports.
     - Remote logs need a syslog collector (`syslogd -R`).
 - [x] **M7 Optimize and harden** (2026-12-06, ADR 0013). Each step passed `tools/po try` (boot, Wi-Fi, SSH, metrics), and the result passed 20/20 consecutive boots.
   - **Done.**
-    - Recovery nets are built into the kernel (WDT open timeout, panic reboot, `clk_ignore_unused`), after a typed-bootargs failure needed a power cycle (m7-ssetenv). Verified: an unfed boot reset at 31.5 s; 20/20 consecutive boots after.
+    - Recovery nets are built into the kernel (WDT open timeout, panic reboot), after a typed-bootargs failure needed a power cycle (m7-ssetenv). Verified: an unfed boot reset at 31.5 s; 20/20 consecutive boots after.
     - Recovery net: `/init` freezes the watchdog feeder before `reboot -f`, so a CPU wedged in the kernel still ends in a WDT reset (m7-wedge).
     - Kernel `Image` shrank 6.4 → 4.9 MB, and PO-READY 1.34 → 0.97 s. The changes: `EXPERT` (allnoconfig drops default-on BLOCK, IO_URING, AIO, VT, SLUB_DEBUG…), `-Os`, no signed-regdb RSA, no vector.
     - httpd runs as uid 65534.
     - `measure` reports the top IRQ sources.
   - **Rejected after measuring.**
-    - Removing `clk_ignore_unused`: the kernel hangs at the unused-clock disable.
+    - Removing `clk_ignore_unused` with the stock CCU driver: the kernel hangs at the unused-clock disable. Patch 0003 fixed that (ADR 0014).
     - `nr_cpus=4`: the difference was within noise.
   - **Open.**
-    - Unused-clock gating. The vendor CCU leaves CPU-cluster and DDR clocks unclaimed, and it hangs reading `ssp2_sec_clk` (m7-clkdbg). This needs a CCU patch marking those clocks critical first.
+    - Measure the power effect of patch 0003 (21 unused clocks gated, no thermal gain; ADR 0014).
     - Coalesce the dongle's ~145 xHCI IRQ/s (`imod-interval-ns`).
     - `freq_list` for faster Wi-Fi association.
     - Power with an external meter.

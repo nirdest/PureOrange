@@ -43,12 +43,12 @@ Reproducibility check: wipe `/work/build`, `/work/rv`, `/work/usrc` and `/work/g
 Images are device-neutral. Secrets exist in plaintext only inside the container and in `/boot/po/secrets.cpio` (ADR 0009). Keys stay in `~/.config/pureorange/` (age identity, release signing key).
 
 ## Board facts that cost time to learn
-- Safety never depends on what is typed over UART: a late stop key once turned `setenv` into `ssetenv` (m7-ssetenv). `uart.py` sends Ctrl-C first; recovery settings are in the kernel.
+- Safety never depends on what is typed over UART: a late stop key once turned `setenv` into `ssetenv` (m7-ssetenv). `uart.py` sends Ctrl-C first; recovery settings (WDT open timeout, panic reboot) are in the kernel.
 - U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
 - The SD card is `mmc 0:1`. `boot_targets` tries `usb0` first.
 - U-Boot arms two 60 s watchdogs (PMIC and `watchdog@d4080000`) "with servicing"; they do not reset a hung PureOrange kernel.
 - Our recovery nets (M2d): the SoC WDT runs from driver probe (patch 0002). The kernel pings it until `/init` starts `busybox watchdog` (15 s), or for at most 30 s (`WATCHDOG_OPEN_TIMEOUT`, built in, so it holds whatever command line arrives). After that, `/init` reboots on `po.reboot`; it freezes the feeder first, so a wedged `reboot -f` still ends in a WDT reset. Only a hang before the WDT driver probes (~0.6 s) still needs a human.
-- `clk_ignore_unused` is required and built in (`CMDLINE_EXTEND`). Without it the kernel gates unclaimed CPU and DDR clocks, then hangs reading `ssp2_sec_clk` (m7-clkdbg).
+- Unused clocks are gated thanks to patch 0003, which keeps the CPU, CCI, DDR and secure clocks out of `clk_disable_unused`. Without the patch the kernel gates unclaimed CPU and DDR clocks and hangs reading `ssp2_sec_clk`, so `clk_ignore_unused` would be required (m7-clkdbg).
 - Never read debugfs `clk/clk_summary`: it wedges a CPU (m7-clksum).
 - Reset goes through the PMIC (spm8821 on I2C, `MFD_KY_PMIC`). OpenSBI 1.3 has no SRST.
 - The UART driver is `SERIAL_PXA_KY_X1` (`ky,pxa-uart`) and pinctrl is `pinconf-single-aib` (`PINCTRL_SINGLE`).
