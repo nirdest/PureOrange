@@ -23,6 +23,8 @@ secrets) # decrypt secrets/device.env.age in the container -> out/secrets.cpio -
         chmod 600 out/secrets.cpio; scp -p out/secrets.cpio "$PO_SSH:/tmp/"
         ssh "$PO_SSH" "sudo -n sh -c 'mv /tmp/secrets.cpio /boot/po/ && chown root:root /boot/po/secrets.cpio && chmod 600 /boot/po/secrets.cpio'"
         rm out/secrets.cpio; echo "secrets.cpio installed" ;;
+secrets-set) # $2 = KEY, value on stdin, e.g. printf %s "$psk" | tools/po secrets-set WIFI_PSK
+        podman run --rm -i -v "$PWD:/src" -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets-set.sh "${2:?usage: tools/po secrets-set KEY < value}" ;;
 release) # $2 = vX.Y.Z: record and sign the sums of this build; CI must reproduce them to publish
         tag=${2:?usage: tools/po release vX.Y.Z}
         [ -z "$(git status --porcelain)" ] || { echo "commit your changes first" >&2; exit 1; }
@@ -40,6 +42,7 @@ pull)   # $2 = tag: the board (stock) downloads the release, checks signature + 
           for f in po.itb po.scr SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
           ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange -s SHA256SUMS.sig < SHA256SUMS
           grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c
+          grep -q 'setenv bootargs' po.scr || { echo 'release predates v0.3.0: its kernel lacks the built-in recovery nets and its script the bootargs board/boot.cmd needs (ADR 0013)' >&2; exit 1; }
           sudo -n sh -c \"mv po.itb /boot/po/$new.itb && mv po.scr /boot/po/$new.scr && rm -f /boot/po/po.scr && chown root:root /boot/po/* && chmod 600 /boot/po/*\"
 "
         echo "release $tag in slot $new (active: $cur); tools/po try to trial and promote it" ;;
@@ -51,5 +54,5 @@ try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi
         else    echo "slot $new failed the health gate; active slot stays $cur" >&2; exit 1; fi ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
 soak)   shift; exec python3 tools/soak.py "$@" ;;     # N reboots PO -> PO, then stock
-*)      echo "usage: $0 image|build|shell|deploy [a|b]|secrets|release vX|pull vX|try|boot [label]|soak [N]" >&2; exit 2 ;;
+*)      echo "usage: $0 image|build|shell|deploy [a|b]|secrets|secrets-set KEY|release vX|pull vX|try|boot [label]|soak [N]" >&2; exit 2 ;;
 esac

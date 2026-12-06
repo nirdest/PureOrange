@@ -3,7 +3,7 @@
 A minimal, declarative, reproducible, immutable Linux OS. It is built from `allnoconfig` up: each feature is added only when a measurement justifies it.
 First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM).
 
-Status: **M6 done, M7 (optimization) in progress.**
+Status: **M7 done** (open items in [ROADMAP.md](ROADMAP.md): clock gating, power, xHCI IRQ coalescing).
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
 - It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and is reachable over SSH about 7.5 s after kernel start.
 - It passed 100/100, then 20/20 after the M7 kernel trim, consecutive boots, and returns to stock by itself.
@@ -27,8 +27,9 @@ Idle numbers: 60 s after a 120 s settle, no heatsink, room temperature not contr
 
 | Target | Result |
 |---|---|
-| Idle RAM < 100 MB (research < 30 MB) | met: 36 MB by the strict metric, ~23 MB allocated |
-| Kernel < 10 MB (research < 5 MB) | met: 4.9 MB |
+| Idle RAM < 100 MB | met: 36 MB (MemTotal − MemAvailable) |
+| Research: idle RAM < 30 MB | **not met** by that metric (36 MB); about 23 MB is actually allocated, the rest is the kernel's free-page reserve |
+| Kernel < 10 MB (research < 5 MB) | both met: 4.9 MB |
 | Boot to SSH < 10 s | met: ~7.5 s from kernel start (U-Boot adds ~1.5 s after the 3 s autoboot) |
 | 100 reboots in a row | met: 100/100 |
 | Reproducible, no drift | met: byte-identical on two hosts; RAM root |
@@ -38,11 +39,14 @@ Idle numbers: 60 s after a 120 s settle, no heatsink, room temperature not contr
 ## Quick start
 
 ```sh
-cp local.env.example local.env   # board ssh, UART bridge, Wi-Fi credentials (never committed)
+cp local.env.example local.env   # board ssh and UART bridge addresses (never committed)
 tools/po image                   # build the pinned build container (once)
+printf %s "$psk" | tools/po secrets-set WIFI_PSK   # edit the age bundle (also WIFI_SSID,
+                                 #   SSH_HOST_KEY_B64, AUTHORIZED_KEYS); key in ~/.config/pureorange
 tools/po build                   # -> out/po.itb (kernel + initrd + dtb), SHA256SUMS
-tools/po deploy                  # into the inactive slot /boot/po/{a,b}.itb (stock boot untouched)
-tools/po pull v0.1.0             # or: the board fetches a signed release into the inactive slot
+tools/po secrets                 # install the decrypted bundle as /boot/po/secrets.cpio
+tools/po deploy                  # into the inactive slot /boot/po/{a,b}.{itb,scr} (stock untouched)
+tools/po pull v0.3.0             # or: the board fetches a signed release (v0.3.0 or later)
 tools/po try                     # trial-boot it; promote only if it boots, joins Wi-Fi and takes SSH
 tools/po boot m7                 # one-shot UART boot of the active slot, return to stock
 ```

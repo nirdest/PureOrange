@@ -195,7 +195,7 @@
 [  63.077] '\n \x1b[0;37m\\___/|_|\x1b[0m   \x1b[0;37m|_|\x1b[0m \x1b[0;1;30;90m|_|\x1b[0m \x1b[0;1;30;90m\\_\\\x1b[0m \x1b[0;1;30;90m\\_/\x1b[0m  \x1b[0;1;30;90m|__\x1b[0;1'
 [  63.088] ';34;94m___|\x1b[0m\r\n                                    \r\nWelcome to \x1b[0;91mOrange Pi 1.0.0 Noble\x1b[0m with \x1b[0;91mLinux 6.6'
 [  63.096] '.63-ky\x1b[0m\r\n\r\nSystem load:  \x1b[0;92m 26%\x1b[0m           \tUp time:       \x1b[92m0 min\x1b[0m\t\r\nMemory usage: \x1b[0;92m 18%\x1b[0m of '
-[  63.109] '1.91G  \tIP:\t       \x1b[92m100.92.211.6 10.42.0.1 <lan>.10\x1b[0m\r\nCPU temp:     \x1b[0;92m 51°C\x1b[0m           \tUsage of /: '
+[  63.109] '1.91G  \tIP:\t       \x1b[92m<cgnat> 10.42.0.1 <lan>.10\x1b[0m\r\nCPU temp:     \x1b[0;92m 51°C\x1b[0m           \tUsage of /: '
 [  63.118] '  \x1b[0;92m 32%\x1b[0m of 14G    \t\r\n\r\n[\x1b[31m General system configuration (beta)\x1b[0m: \x1b[1morangepi-config\x1b[0m ]\r\n\r\n'
 [  65.593] 'To run a command as administrator (user "root"), use "sudo <command>".\r\nSee "man sudo_root" for details.\r\n\r\n'
 [  65.800] '\x1b[?2004horangepi@orangepirv2:~$ '

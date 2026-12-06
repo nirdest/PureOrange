@@ -62,7 +62,7 @@ Source: `../orangepi-rv2` reports.
   - **Open, needs hardware or a collector.**
     - Power (< 2 W target) needs an external USB meter.
     - Remote logs need a syslog collector (`syslogd -R`).
-- [ ] **M7 Optimize** (2026-12-06, in progress). Each step passed `tools/po try` (boot, Wi-Fi, SSH, metrics), and the result passed 20/20 consecutive boots.
+- [x] **M7 Optimize and harden** (2026-12-06, ADR 0013). Each step passed `tools/po try` (boot, Wi-Fi, SSH, metrics), and the result passed 20/20 consecutive boots.
   - **Done.**
     - Recovery nets are built into the kernel (WDT open timeout, panic reboot, `clk_ignore_unused`), after a typed-bootargs failure needed a power cycle (m7-ssetenv). Verified: an unfed boot reset at 31.5 s; 20/20 consecutive boots after.
     - Recovery net: `/init` freezes the watchdog feeder before `reboot -f`, so a CPU wedged in the kernel still ends in a WDT reset (m7-wedge).
