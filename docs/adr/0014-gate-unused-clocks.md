@@ -1,6 +1,6 @@
-# 0014. Gate unused clocks: keep only CPU, CCI, DDR and secure clocks out of clk_disable_unused
+# 0014. Gating unused clocks: works, measured no gain, rejected
 
-- Status: accepted. It supersedes the `clk_ignore_unused` part of 0013.
+- Status: rejected. 0013 stands: `clk_ignore_unused` stays built in.
 - Date: 2026-12-07
 
 ## Context
@@ -20,13 +20,19 @@
   - reading `ssp2_sec_clk` hung the board;
   - debug printk under the clock locks shifted where a hang showed up, so the last console line before a hang is not proof of its cause.
 
+## Tried
+- **Patch 0003** (commit `225e771`, reverted in the next commit) marks exactly those clocks `CLK_IGNORE_UNUSED`, by clock id, in `ky_ccu_probe`.
+- **`clk_ignore_unused` left the built-in command line,** and 21 unused clocks were gated: PLL3 and PLL1 dividers, PCIe1, DMA, QSPI, SDH0/2, HDMI, TWSI4-7.
+
+- It booted, joined Wi-Fi and accepted SSH (try, 3/3 boots).
+
 ## Decision
-- **Patch 0003** marks exactly those clocks `CLK_IGNORE_UNUSED`, by clock id, in `ky_ccu_probe`.
-- **`clk_ignore_unused` leaves the built-in command line.** 21 unused clocks are now gated: PLL3 and PLL1 dividers, PCIe1, DMA, QSPI, SDH0/2, HDMI, TWSI4-7.
+- **Rejected.** In an alternated A/B idle measurement in one session (clkab), the mean temperature was 42.4 °C with the patch and 42.4 °C without it. The ambient drift between days (40.8 → 42 °C) is larger than any effect.
+- A patch that brings no measured gain is not worth keeping in the TCB, especially when it gates DMA, PCIe1 and I2C clocks on a vendor CCU.
 
 ## Consequences
-- **If a future driver needs one of the gated clocks,** it claims it through its DT `clocks` property, as it should.
-- **If a hang ever comes back at "Disabling unused clocks",** the built-in WDT open timeout (0013) still resets the board.
+- The patch and the diagnosis stay in history (`225e771`).
+- Re-test it when an external power meter is available: gating may save milliwatts that temperature cannot resolve.
 
 ## Evidence
 See `results/measurements.jsonl`: m7-clk1 … clk8, the try and soak runs, and clkab-a/b.
