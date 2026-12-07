@@ -45,3 +45,9 @@
 {"date": "2026-12-07", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "ready_s_median": 0.96, "ready_s_max": 0.96, "net_s_median": 7.44, "net_s_max": 8.44}
 {"date":"2026-12-07","label":"m8-measure","settle_s":120,"secs":60,"intr_ps":189,"ctxt_ps":325,"idle_pct":99,"temp_avg_mc":42166,"temp_max_mc":43000,"mem_used_kb":35488,"note":"after review fixes (ADR 0015): elapsed-time rates, hottest-zone max; PO-NET now detected in measure runs (was None); 10/10 soak; hex PSK from the streamed secrets cpio"}
 {"date": "2026-12-07", "label": "soak3", "boots": 3, "pass": 3, "fail": [], "stock_back": true, "ready_s_median": 0.96, "ready_s_max": 0.96, "net_s_median": 7.4, "net_s_max": 7.42}
+{"date": "2026-12-07", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.0, "ready_s_max": 1.0, "net_s_median": 8.44, "net_s_max": 13.55}
+{"date": "2026-12-07", "label": "soak5", "boots": 5, "pass": 5, "fail": [], "stock_back": true, "ready_s_median": 0.96, "ready_s_max": 0.96, "net_s_median": 8.36, "net_s_max": 8.44}
+{"date": "2026-12-07", "label": "soak5", "boots": 5, "pass": 5, "fail": [], "stock_back": true, "ready_s_median": 0.99, "ready_s_max": 0.99, "net_s_median": 7.5, "net_s_max": 8.42}
+{"date": "2026-12-07", "label": "soak5", "boots": 5, "pass": 5, "fail": [], "stock_back": true, "ready_s_median": 0.96, "ready_s_max": 0.96, "net_s_median": 7.46, "net_s_max": 8.35}
+{"date": "2026-12-07", "label": "soak5", "boots": 5, "pass": 5, "fail": [], "stock_back": true, "ready_s_median": 0.99, "ready_s_max": 1.0, "net_s_median": 7.43, "net_s_max": 8.51}
+{"date":"2026-12-07","label":"ab-stable","note":"4 alternating soak5 series above: b=v0.4.2 (6.6.63) 8.36/7.46 s net median, a=6.6.164 7.50/7.43 s; 20/20 pass; the soak10 8.44 s median was Wi-Fi noise, not the kernel"}

@@ -5,21 +5,35 @@ set -eu
 . /src/kernel/source.env
 K=/work/linux O=/work/build
 
-# Source is pinned by commit hash: git verifies content, no tarball checksum to babysit.
-# HEAD is our last patch after a build, so test for the pinned commit, not HEAD.
-if ! git -C $K cat-file -e "$KERNEL_REV^{commit}" 2>/dev/null; then
-	rm -rf $K && git init -q $K
-	git -C $K fetch -q --depth 1 "$KERNEL_URL" "$KERNEL_REV"
-	git -C $K -c advice.detachedHead=false checkout -q FETCH_HEAD
-fi
-# Pristine tree + our patches, every build: the repo is the only source of changes.
-git -C $K am --abort 2>/dev/null || true     # a failed earlier build may leave one open
-git -C $K reset -q --hard "$KERNEL_REV"
-# git am: one commit per patch, so `tools/po shell` + format-patch exports only new work
-for p in /src/kernel/patches/*.patch; do
-	[ -e "$p" ] && git -C $K -c user.name=PureOrange -c user.email=pureorange@localhost \
-		am -q --committer-date-is-author-date "$p"
+# Sources are pinned by commit hash: git verifies content, no tarball checksum to babysit.
+[ -d $K/.git ] || git init -q $K
+for r in "$KERNEL_URL $KERNEL_REV" "$STABLE_URL $STABLE_BASE" "$STABLE_URL $STABLE_REV"; do
+	set -- $r; git -C $K cat-file -e "$2^{commit}" 2>/dev/null || git -C $K fetch -q --depth 1 "$1" "$2"
 done
+git -C $K am --abort 2>/dev/null || true     # a failed earlier build may leave one open
+# Base = vendor + stable diff (skipping STABLE_SKIP), committed once and cached under a tag
+# named after its inputs. Every build then resets to it: the repo is the only source of changes.
+base=po-base-$(echo "$KERNEL_REV $STABLE_BASE $STABLE_REV $STABLE_SKIP" | sha256sum | cut -c1-12)
+if ! git -C $K rev-parse -q --verify "$base" >/dev/null; then
+	git -C $K reset -q --hard "$KERNEL_REV" && git -C $K clean -qfd
+	git -C $K diff "$STABLE_BASE" "$STABLE_REV" | git -C $K apply -q --3way $(printf -- '--exclude=%s ' $STABLE_SKIP)
+	GIT_COMMITTER_DATE="@$KERNEL_EPOCH" git -C $K -c user.name=PureOrange -c user.email=pureorange@localhost \
+		commit -qm "stable: v6.6.63..v6.6.164 on the vendor tree" --date="@$KERNEL_EPOCH"
+	git -C $K tag "$base"
+fi
+# Base + our patches. Skipped when the tree already is exactly that: rewriting a header
+# like processor.h would otherwise force a full kernel rebuild every time.
+head=po-head-$( { echo $base; cat /src/kernel/patches/*.patch; } | sha256sum | cut -c1-12)
+if [ "$(git -C $K rev-parse -q --verify HEAD)" != "$(git -C $K rev-parse -q --verify $head)" ] \
+   || [ -n "$(git -C $K status --porcelain)" ]; then
+	git -C $K reset -q --hard "$base" && git -C $K clean -qfd
+	# git am: one commit per patch, so `tools/po shell` + format-patch exports only new work
+	for p in /src/kernel/patches/*.patch; do
+		[ -e "$p" ] && git -C $K -c user.name=PureOrange -c user.email=pureorange@localhost \
+			am -q --committer-date-is-author-date "$p"
+	done
+	git -C $K tag -f "$head" >/dev/null
+fi
 
 sh /src/rootfs/userspace.sh
 

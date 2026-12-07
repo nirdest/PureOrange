@@ -28,7 +28,7 @@ Name patches `NNNN-...`, one logical change each, with the reason and the measur
 ## Commands
 ```sh
 tools/po image     # (re)build the pinned build container
-tools/po build     # kernel, initrd, dtb -> out/po.itb (+ parts), prints sha256
+tools/po build     # vendor kernel + stable fixes (ADR 0017), initrd, dtb -> out/po.itb (+ parts), prints sha256
 tools/po shell     # bash in the build container, cwd = kernel tree (/work/linux)
 tools/po deploy    # out/po.itb -> inactive slot /boot/po/{a,b}.itb (local build, no release)
 tools/po secrets-set KEY  # value on stdin: re-encrypt secrets/device.env.age in the container
