@@ -44,7 +44,7 @@ export PO_SRC=/src PO_BUSYBOX=/work/rv/busybox
 
 # gen_init_cpio stores each file's mtime: pin them, or a rebuilt (identical) binary or a
 # fresh git checkout changes the initrd.
-awk '$1 == "file" {print $3}' /src/rootfs/initramfs.list | while read -r f; do
+cat /src/rootfs/initramfs.list /src/rootfs/tailscale.list | awk '$1 == "file" {print $3}' | while read -r f; do
 	eval "touch -d @$KERNEL_EPOCH $f"
 done
 

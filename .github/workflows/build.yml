@@ -22,7 +22,8 @@ jobs:
         run: cat out/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Same bytes as the maintainer's arm64 build
         if: startsWith(github.ref, 'refs/tags/v')
-        run: diff release/SHA256SUMS out/SHA256SUMS
+        # mismatches as annotations: readable on the run page and via the check-runs API
+        run: diff release/SHA256SUMS out/SHA256SUMS || { diff release/SHA256SUMS out/SHA256SUMS | sed -n 's/^> /::error::CI built /p; s/^< /::error::release has /p'; exit 1; }
       - name: Verify the maintainer's signature over the sums
         if: startsWith(github.ref, 'refs/tags/v')
         run: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n "pureorange-$GITHUB_REF_NAME" -s release/SHA256SUMS.sig < release/SHA256SUMS
