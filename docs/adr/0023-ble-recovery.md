@@ -1,6 +1,6 @@
 # 0023. Wi-Fi recovery over Bluetooth LE (P5, second path)
 
-- Status: accepted
+- Status: accepted (Go version hardware-tested; the busybox applet and the reboot fix, ADR 0024, still need their hardware gates)
 - Date: 2026-12-08
 
 ## Context
@@ -15,7 +15,7 @@
   - Firmware: the same file stock loads, pinned by sha256 in the Containerfile.
   - Config: LE only (`BT_LE`). No BR/EDR profiles, RFCOMM or audio.
   - `CRYPTO_MANAGER_DISABLE_TESTS` drops the crypto self-tests that BT drags in, saving 186 KB of zstd kernel.
-- **`blerecover` (Go: stdlib + `x/sys/unix`, about 300 lines, `rootfs/blerecover`).**
+- **`blerecover` (C, about 300 lines, `rootfs/blerecover/blerecover.c`), built as an applet of our busybox.** It reuses busybox's libc and stdio. AES-GCM comes from wpa_supplicant's internal crypto (`aes-gcm.c`, `aes-internal*.c`, from the same pinned source). The first version was Go (stdlib + `x/sys/unix`) and passed the same hardware test; the C port replaced it for size.
   - The kernel does the radio work. Advertising goes through the mgmt socket (`HCI_CHANNEL_CONTROL`), so the kernel owns the controller state. GATT is served on the L2CAP ATT fixed channel. There is no bluetoothd, no D-Bus and no BlueZ userspace.
   - The service has two characteristics:
     - `nonce` (read): 16 random bytes, replaced after every write attempt;
@@ -29,18 +29,19 @@
   - `tools/ble.html`: Web Bluetooth and WebCrypto in one page, for Chrome on macOS and Android, and Bluefy on iOS. It must be opened from https or `http://localhost`.
   - `tests/ble-client.py`: its scripted twin, using bleak.
 - **Hardware test:** `tests/recovery-ble.sh [slot]`. It drops the station, the Mac sends new credentials over BLE, and the board must log `PO-BLE request accepted` and then `PO-WIFI new network`. The Mac stays on its own network, so for the first time the recovery path is tested end to end with a real client.
-- **Unit test:** `rootfs/blerecover/main_test.go` runs a full client session through the ATT handler: discovery, nonce read, long write. It also checks that a replay and a wrong key are rejected.
+- **Unit test:** `rootfs/blerecover/test.c` runs on every build (in `userspace.sh`) and a full client session through the ATT handler: discovery, nonce read, long write. It also checks that a replay and a wrong key are rejected.
 
 ## Measured on the board
 - **Firmware load:** hci_bcm loads the firmware at boot in about 1.2 s (`BCM4345C5 Ampak_CL1 UART 37.4 MHz BT 5.2 … build 1141`).
 - **Boot time:** PO-READY moved from 1.17 s to 1.29 s, because the serdev probe takes 256 ms (BT_REG_ON settle and patch RAM). `driver_async_probe=hci_uart_bcm,sdhci-ky` did not change it, so it was dropped.
 - **Hardware test:** `tests/recovery-ble.sh` passed. Timeline: advertising at 68 s, then connected, request accepted, disconnected; new network at 142.6 s; radio off.
 - **Size:**
-  - `blerecover` is 1.84 MB stripped, 0.72 MB in zstd. That is the largest single addition to the base initrd, which grew from 1.62 to 2.33 MB.
+  - Go version: 1.84 MB stripped, 0.72 MB in zstd; the base initrd grew from 1.62 to 2.33 MB.
+  - Standalone static C (glibc): 528 KB, 281 KB in zstd, almost all of it libc and stdio.
+  - busybox applet: initrd 1.617 → 1.620 MB in zstd (+3.6 KB), 200× less than Go. The applet's hardware test is pending.
   - Kernel net change: BT (+~200 KB) minus the crypto self-tests (−186 KB).
 
 ## Limits (next steps)
-- **Size.** A C port with a small AES-GCM would be about 50 KB instead of 720 KB. The protocol and the unit test are the spec for it.
 - **Credentials live in RAM only**, as in ADR 0019, until `/mnt/pureorange` storage exists.
 - **No phone has been tested yet.** Bluefy (iOS) and Chrome (Android) still need one manual run each.
 - **Brute force across reconnects:** the 2 s delay is per attempt, and a client can reconnect. A per-boot failure budget would close this.

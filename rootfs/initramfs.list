@@ -17,7 +17,6 @@ dir /www-ap/cgi-bin 0755 0 0
 file /www-ap/index.html ${PO_SRC}/rootfs/www-ap/index.html 0644 0 0
 file /www-ap/cgi-bin/wifi ${PO_SRC}/rootfs/wifi-cgi 0755 0 0
 file /bin/wifi ${PO_SRC}/rootfs/wifi 0755 0 0
-file /bin/blerecover /work/rv/blerecover 0755 0 0
 dir /run 0755 0 0
 dir /lib 0755 0 0
 dir /lib/firmware 0755 0 0
