@@ -11,6 +11,8 @@ setenv ok 0
 if load mmc 0:1 0x40000000 /boot/po/${slot}.itb && imxtract 0x40000000 kernel ${kernel_addr_r} && setenv kernel_comp_size ${filesize} && imxtract 0x40000000 fdt ${fdt_addr_r} && imxtract 0x40000000 ramdisk ${ramdisk_addr_r}; then setenv ok 1; fi
 if test "${ok}" = 1; then
 	setexpr rd_end ${ramdisk_addr_r} + ${filesize}
+	# layers (P3): extra cpio archives after the base, each sha256-checked; a bad one is skipped
+	if imxtract 0x40000000 tailscale ${rd_end}; then setexpr rd_end ${rd_end} + ${filesize}; else echo "PO: no tailscale layer"; fi
 	# the kernel unpacks concatenated cpio archives; gen_init_cpio pads each to 512 bytes
 	if load mmc 0:1 ${rd_end} /boot/po/secrets.cpio; then setexpr rd_end ${rd_end} + ${filesize}; else echo "PO: no secrets.cpio"; fi
 	setexpr rd_size ${rd_end} - ${ramdisk_addr_r}

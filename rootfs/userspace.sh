@@ -10,7 +10,7 @@ mkdir -p $RV $S
 GC="-Os -ffunction-sections -fdata-sections"
 # binaries are cached; any change to the sources, this script (options, flags) or the
 # toolchain or static libc invalidates them
-key=$( { ls /opt/src; cat "$0"; $CC --version; dpkg-query -W libc6-dev-riscv64-cross; } | sha256sum)
+key=$( { ls /opt/src; git -C /opt/ts rev-parse HEAD; cat "$0"; $CC --version; dpkg-query -W libc6-dev-riscv64-cross; } | sha256sum)
 [ "$(cat $RV/.key 2>/dev/null)" = "$key" ] || rm -f $RV/* $RV/.sources
 
 # wpa_supplicant: nl80211 (static libnl from /opt/rv), AP mode for the recovery access
@@ -62,7 +62,7 @@ if [ ! -x $RV/busybox ]; then
 		XARGS GREP EGREP AWK SED VI LESS HEXDUMP \
 		PS FREE KILL KILLALL PIDOF TOP DMESG MOUNT UMOUNT HALT POWEROFF REBOOT WATCHDOG \
 		IP FEATURE_IP_ADDRESS FEATURE_IP_LINK FEATURE_IP_ROUTE HTTPD FEATURE_HTTPD_CGI \
-		FEATURE_HTTPD_SETUID FEATURE_HTTPD_BASIC_AUTH UDHCPC UDHCPD WGET NC PING NETSTAT; do echo "CONFIG_$c=y"; done > $S/bb.frag
+		FEATURE_HTTPD_SETUID FEATURE_HTTPD_BASIC_AUTH UDHCPC UDHCPD WGET NC PING NETSTAT NTPD; do echo "CONFIG_$c=y"; done > $S/bb.frag
 	# busybox's allnoconfig ignores KCONFIG_ALLCONFIG: turn the list on, take defaults for the
 	# options that appear, then turn off every option not listed ("select" restores what's needed)
 	# (kconfig keeps the first value it reads for a symbol, so drop the "is not set" lines first)
@@ -75,6 +75,17 @@ if [ ! -x $RV/busybox ]; then
 	[ -z "$dropped" ] || { printf 'busybox Kconfig dropped:\n%s\n' "$dropped"; exit 1; }
 	make -s -C $S/bb -j"$(nproc)" CROSS_COMPILE=riscv64-linux-gnu- busybox >/dev/null
 	cp $S/bb/busybox $RV/busybox
+fi
+
+# tailscaled (P3 layer): the official extra-small "box" (tailscaled + CLI in one binary), minus
+# netstack (we use a TUN device) and plus bakedroots (Let's Encrypt roots: no CA bundle needed)
+if [ ! -x $RV/tailscaled ]; then
+	export PATH=/opt/go/bin:$PATH GOMODCACHE=/opt/gomod GOCACHE=/work/gocache GOTOOLCHAIN=local \
+		GOFLAGS=-mod=mod GOPROXY=off
+	cd /opt/ts
+	TAGS=$(GOOS= GOARCH= go run ./cmd/featuretags --extra-small | tr , '\n' | grep -vx ts_omit_bakedroots | paste -sd,),ts_include_cli
+	TAGS=$TAGS GOOS=linux GOARCH=riscv64 CGO_ENABLED=0 ./build_dist.sh --strip -o $RV/tailscaled ./cmd/tailscaled
+	cd - >/dev/null
 fi
 
 echo "$key" > $RV/.key

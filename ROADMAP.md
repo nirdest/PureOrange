@@ -25,7 +25,7 @@ Current = v0.5.0, measured. G1 = the target for this roadmap. Limit = the estima
 | 1 | Power-on → IP | ≈ 14 s (3 s of it autoboot) | ≤ 5 s | ≈ 3.5 s (DDR training 0.85, boot 0.3, kernel 0.3, Wi-Fi + DHCP ≈ 2) |
 | 2 | Power-on → reachable on the tailnet | — | ≤ 8 s | |
 | 3 | Base image, compressed: FIT (kernel + initramfs + DTB); the bootloader counts once P1 ships our own | 3.7 MB FIT (zstd, own busybox: ADR 0020, 0021) | ≤ 3 MB | ≈ 1.5 MB |
-| 4 | SD image (base + Tailscale layer); other layers live on NVMe, pulled per the manifest | 8.5 MB, base only | ≤ 32 MB | ≈ 20 MB |
+| 4 | SD image (base + Tailscale layer); other layers live on NVMe, pulled per the manifest | 8.27 MB FIT: base 3.75 + Tailscale 4.52 (ADR 0022) | ≤ 32 MB | ≈ 20 MB |
 | 4b | All six applications as compressed (zstd) erofs layers | — | ≤ 150 MB | ≤ 100 MB: Node and Python dominate |
 | 5 | Base RAM (MemTotal − MemAvailable) | 35 MB | ≤ 24 MB | ≈ 12 MB |
 | 6 | Idle RAM with Tailscale + Transmission | — | ≤ 120 MB | |

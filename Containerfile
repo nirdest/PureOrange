@@ -20,3 +20,14 @@ RUN rm -f /etc/apt/sources.list.d/* \
       79f296e0da04fe4a038b735a4ff53e83539340e9a99e878407114c52bf81bda9 brcmfmac43456-sdio.txt | sha256sum -c \
  && mkdir -p /opt/src && cd /opt/src && apt-get source --download-only wpa dropbear busybox \
  && rm -rf /var/lib/apt/lists/* /tmp/*
+# Tailscale (P3 first layer): Go toolchain and the source with its modules, pinned by sha256,
+# tag commit and go.sum. Built offline in rootfs/userspace.sh; Go cross builds are byte-stable
+# across host architectures (-trimpath, same toolchain version).
+RUN A=$(dpkg --print-architecture) \
+ && case $A in amd64) S=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840;; \
+      arm64) S=3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92;; *) exit 1;; esac \
+ && curl -fsSLo /tmp/go.tgz https://go.dev/dl/go1.27.4.linux-$A.tar.gz \
+ && echo "$S  /tmp/go.tgz" | sha256sum -c && tar -xzf /tmp/go.tgz -C /opt && rm /tmp/go.tgz \
+ && git clone -q --depth 1 -b v1.106.4 https://github.com/tailscale/tailscale /opt/ts \
+ && test "$(git -C /opt/ts rev-parse HEAD)" = 495fc46e0376ace00c2c941cafd9d43a7be01e73 \
+ && cd /opt/ts && GOMODCACHE=/opt/gomod GOTOOLCHAIN=local /opt/go/bin/go mod download

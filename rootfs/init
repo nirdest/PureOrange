@@ -23,4 +23,5 @@ ip link set lo up
 dropbear -s -r /etc/dropbear/dropbear_ed25519_host_key
 httpd -p 9100 -h /www -u 65534:65534   # GET /cgi-bin/metrics (M6); CGI runs unprivileged
 wifi &   # station, falling back to the recovery access point (rootfs/wifi, P5)
+[ -x /bin/ts ] && ts &   # Tailscale, if its layer is present (rootfs/ts, P3)
 while :; do setsid cttyhack sh; done

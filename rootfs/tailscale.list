@@ -1,0 +1,4 @@
+# P3 layer: Tailscale (extra-small box: tailscaled and the CLI in one binary) and its start script
+file /bin/tailscaled /work/rv/tailscaled 0755 0 0
+slink /bin/tailscale tailscaled 0777 0 0
+file /bin/ts ${PO_SRC}/rootfs/ts 0755 0 0

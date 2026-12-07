@@ -1,0 +1,14 @@
+#!/bin/sh
+# Tailscale (P3). TLS needs the clock and there is no RTC: set it by NTP first. busybox cannot
+# resolve names (static glibc has no NSS), so NTP goes to anycast addresses (Cloudflare,
+# Google). State lives in RAM: with an ephemeral auth key, each boot is a fresh node.
+log() { read up _ < /proc/uptime; echo "PO-$1 uptime=${up}s" > /dev/kmsg; }
+until ip route | grep -q ^default; do sleep 1; done
+until timeout 15 ntpd -n -q -p 162.159.200.1 -p 216.239.35.0; do sleep 2; done
+log "TIME $(date -u +%FT%TZ)"
+S=/run/tailscaled.sock
+[ -s /etc/ts.key ] || { log "TS no auth key (tools/po secrets-set TS_AUTHKEY)"; exit 0; }
+# its log stays in RAM, off the console (a one-time login URL must not reach the UART logs)
+tailscaled --tun=tailscale0 --statedir=/run/ts --state=mem: --socket=$S --no-logs-no-support >/run/tailscaled.log 2>&1 &
+until tailscale --socket=$S up --hostname=pureorange --auth-key=file:/etc/ts.key --timeout=60s >/dev/null 2>&1; do sleep 5; done
+log "TS ip=$(tailscale --socket=$S ip -4)"

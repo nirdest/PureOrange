@@ -37,6 +37,7 @@ class Uart:
             txt = re.sub(r"(?<![\d.])100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+", "<cgnat>", txt)   # Tailscale
             txt = re.sub(r"\b([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\b", "xx:xx:xx:xx:xx:xx", txt)
             txt = re.sub(r"\bwlx[0-9a-fA-F]{12}\b", "wlx<mac>", txt)
+            txt = re.sub(r"(login\.tailscale\.com/a/)\w+", r"\1<redacted>", txt)   # one-time login URL
             self.log.write(f"[{time.monotonic() - self.t0:8.3f}] {txt!r}\n")
             self.log.flush()
 
