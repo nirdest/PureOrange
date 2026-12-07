@@ -20,6 +20,12 @@
 			type = "ramdisk"; arch = "riscv"; os = "linux"; compression = "none";
 			hash { algo = "sha256"; };
 		};
+		/* Transmission layer (ADR 0026), a third zstd cpio appended to the initrd by po.cmd */
+		transmission {
+			data = /incbin/("transmission.zst");
+			type = "ramdisk"; arch = "riscv"; os = "linux"; compression = "none";
+			hash { algo = "sha256"; };
+		};
 		fdt {
 			data = /incbin/("rv2.dtb");
 			type = "flat_dt"; arch = "riscv"; compression = "none";

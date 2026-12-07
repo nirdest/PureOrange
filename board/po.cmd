@@ -13,6 +13,7 @@ if test "${ok}" = 1; then
 	setexpr rd_end ${ramdisk_addr_r} + ${filesize}
 	# layers (P3): extra cpio archives after the base, each sha256-checked; a bad one is skipped
 	if imxtract 0x40000000 tailscale ${rd_end}; then setexpr rd_end ${rd_end} + ${filesize}; else echo "PO: no tailscale layer"; fi
+	if imxtract 0x40000000 transmission ${rd_end}; then setexpr rd_end ${rd_end} + ${filesize}; else echo "PO: no transmission layer"; fi
 	# the kernel unpacks concatenated cpio archives; gen_init_cpio pads each to 512 bytes
 	if load mmc 0:1 ${rd_end} /boot/po/secrets.cpio; then setexpr rd_end ${rd_end} + ${filesize}; else echo "PO: no secrets.cpio"; fi
 	setexpr rd_size ${rd_end} - ${ramdisk_addr_r}
