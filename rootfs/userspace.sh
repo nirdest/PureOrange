@@ -1,11 +1,13 @@
 #!/bin/sh
-# Build the static riscv64 userspace that busybox lacks: wpa_supplicant (WPA2) and
-# dropbear (SSH), from Debian sources pinned by the container snapshot (/opt/src).
+# Build the static riscv64 userspace: busybox (only the applets below), wpa_supplicant (WPA2)
+# and dropbear (SSH), from Debian sources pinned by the container snapshot (/opt/src).
 # Called by build.sh; outputs in /work/rv.
 set -eu
 RV=/work/rv S=/work/usrc
 CC=riscv64-linux-gnu-gcc
 mkdir -p $RV $S
+# -Os with per-function sections: the linker drops what nothing calls (static libc included)
+GC="-Os -ffunction-sections -fdata-sections"
 # binaries are cached; any change to the sources, this script (options, flags) or the
 # toolchain or static libc invalidates them
 key=$( { ls /opt/src; cat "$0"; $CC --version; dpkg-query -W libc6-dev-riscv64-cross; } | sha256sum)
@@ -25,7 +27,7 @@ if [ ! -x $RV/wpa_supplicant ]; then
 	CONFIG_NO_CONFIG_BLOBS=y
 	CONFIG_BACKEND=file
 	EOF
-	CFLAGS="-Os -I/opt/rv/usr/include/libnl3" LDFLAGS="-static -L/opt/rv/usr/lib/riscv64-linux-gnu" \
+	CFLAGS="$GC -I/opt/rv/usr/include/libnl3" LDFLAGS="-static -Wl,--gc-sections -L/opt/rv/usr/lib/riscv64-linux-gnu" \
 		make -s -C $S/wpa/wpa_supplicant -j"$(nproc)" CC=$CC PKG_CONFIG=true wpa_supplicant
 	riscv64-linux-gnu-strip -o $RV/wpa_supplicant $S/wpa/wpa_supplicant/wpa_supplicant
 fi
@@ -34,11 +36,45 @@ fi
 if [ ! -x $RV/dropbear ]; then
 	rm -rf $S/db && mkdir -p $S/db && tar -xjf /opt/src/dropbear_*.orig.tar.bz2 -C $S/db --strip-components=1
 	printf '#define DROPBEAR_SVR_PASSWORD_AUTH 0\n#define DROPBEAR_X11FWD 0\n#define DROPBEAR_SVR_AGENTFWD 0\n' > $S/db/localoptions.h
-	(cd $S/db && ./configure -q --host=riscv64-linux-gnu --enable-static --disable-zlib \
+	(cd $S/db && CFLAGS="$GC" LDFLAGS=-Wl,--gc-sections ./configure -q --host=riscv64-linux-gnu --enable-static --disable-zlib \
 		--disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx \
 		--disable-pututline --disable-pututxline >/dev/null \
 	 && make -s -j"$(nproc)" PROGRAMS=dropbear)
 	riscv64-linux-gnu-strip -o $RV/dropbear $S/db/dropbear
+fi
+
+# busybox: allnoconfig + the applets the board and the bench use (rootfs/*, tools/uart.py
+# probes and PO_FINAL commands) and a few for debugging over UART. Fails if Kconfig drops one.
+# HTTPD_BASIC_AUTH (unused): 1.37 cuts index.html off a dir URL with CGI on and restores it
+# only with BASIC_AUTH, so "/" was a 404.
+if [ ! -x $RV/busybox ]; then
+	# kconfig stamps the version banner when it writes the config: pin it
+	export SOURCE_DATE_EPOCH=$(. /src/kernel/source.env; echo $KERNEL_EPOCH)
+	rm -rf $S/bb && mkdir -p $S/bb && tar -xjf /opt/src/busybox_*.orig.tar.bz2 -C $S/bb --strip-components=1
+	for c in STATIC LONG_OPTS BUSYBOX FEATURE_INSTALLER INCLUDE_SUSv2 \
+		ASH FEATURE_SH_MATH ASH_OPTIMIZE_FOR_SIZE ASH_INTERNAL_GLOB ASH_ECHO ASH_PRINTF ASH_TEST \
+		ASH_JOB_CONTROL ASH_CMDCMD FEATURE_EDITING FEATURE_TAB_COMPLETION CTTYHACK SETSID \
+		BASENAME CAT CHMOD CHOWN CMP CP CUT DATE DD DF DIRNAME DU ENV FALSE HEAD FEATURE_FANCY_HEAD \
+		ID LN LS MKDIR MKTEMP MV PRINTENV READLINK REALPATH RM SEQ SHA256SUM SORT STAT SYNC \
+		SLEEP FEATURE_FANCY_SLEEP FLOAT_DURATION \
+		TAIL FEATURE_FANCY_TAIL TEE TIMEOUT TOUCH TR FEATURE_TR_CLASSES TRUE UNAME UPTIME WC \
+		ECHO PRINTF TEST TEST1 FIND FEATURE_FIND_TYPE FEATURE_FIND_NOT FEATURE_FIND_EXEC FEATURE_FIND_MAXDEPTH \
+		XARGS GREP EGREP AWK SED VI LESS HEXDUMP \
+		PS FREE KILL KILLALL PIDOF TOP DMESG MOUNT UMOUNT HALT POWEROFF REBOOT WATCHDOG \
+		IP FEATURE_IP_ADDRESS FEATURE_IP_LINK FEATURE_IP_ROUTE HTTPD FEATURE_HTTPD_CGI \
+		FEATURE_HTTPD_SETUID FEATURE_HTTPD_BASIC_AUTH UDHCPC UDHCPD WGET NC PING NETSTAT; do echo "CONFIG_$c=y"; done > $S/bb.frag
+	# busybox's allnoconfig ignores KCONFIG_ALLCONFIG: turn the list on, take defaults for the
+	# options that appear, then turn off every option not listed ("select" restores what's needed)
+	# (kconfig keeps the first value it reads for a symbol, so drop the "is not set" lines first)
+	sed 's/^\(CONFIG_.*\)=y$/# \1 is not set/' $S/bb.frag > $S/bb.off
+	on() { grep -vxF -f $S/bb.off $S/bb/.config > $S/bb.c; cat $S/bb.c $S/bb.frag > $S/bb/.config
+		yes '' | make -s -C $S/bb oldconfig >/dev/null; }
+	make -s -C $S/bb allnoconfig >/dev/null && on
+	sed -i 's/^\(CONFIG_[A-Za-z0-9_]*\)=y$/# \1 is not set/' $S/bb/.config && on
+	dropped=$(grep -vxF -f $S/bb/.config $S/bb.frag || true)
+	[ -z "$dropped" ] || { printf 'busybox Kconfig dropped:\n%s\n' "$dropped"; exit 1; }
+	make -s -C $S/bb -j"$(nproc)" CROSS_COMPILE=riscv64-linux-gnu- busybox >/dev/null
+	cp $S/bb/busybox $RV/busybox
 fi
 
 echo "$key" > $RV/.key

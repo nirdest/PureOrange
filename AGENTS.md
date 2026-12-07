@@ -38,6 +38,7 @@ tools/po pull vX   # the board downloads release vX (>= v0.4.1, signed for that 
 tools/po try       # trial-boot the inactive slot; promote it after READY + NET + SSH login
 tools/po boot X    # one-shot boot of the active slot, probes, back to stock; log in results/uart/
 tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock
+tests/recovery-ap.sh [slot]  # hardware test of the recovery AP; run it for every userspace change
 ```
 Reproducibility check: wipe `/work/build`, `/work/rv` and `/work/usrc` in the `po-work` volume, rebuild, and check that `out/SHA256SUMS` is unchanged.
 Images are device-neutral. Secrets exist in plaintext only inside the container and in `/boot/po/secrets.cpio` (ADR 0009). Keys stay in `~/.config/pureorange/` (age identity, release signing key).

@@ -40,7 +40,7 @@ sh /src/rootfs/userspace.sh
 export ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu-
 export KBUILD_BUILD_TIMESTAMP="@$KERNEL_EPOCH" KBUILD_BUILD_USER=pureorange \
 	KBUILD_BUILD_HOST=pureorange KBUILD_BUILD_VERSION=1 SOURCE_DATE_EPOCH=$KERNEL_EPOCH
-export PO_SRC=/src PO_BUSYBOX=/opt/rv/usr/bin/busybox
+export PO_SRC=/src PO_BUSYBOX=/work/rv/busybox
 
 # gen_init_cpio stores each file's mtime: pin them, or a rebuilt (identical) binary or a
 # fresh git checkout changes the initrd.

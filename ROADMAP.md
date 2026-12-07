@@ -24,7 +24,7 @@ Current = v0.5.0, measured. G1 = the target for this roadmap. Limit = the estima
 |---|---|---|---|---|
 | 1 | Power-on → IP | ≈ 14 s (3 s of it autoboot) | ≤ 5 s | ≈ 3.5 s (DDR training 0.85, boot 0.3, kernel 0.3, Wi-Fi + DHCP ≈ 2) |
 | 2 | Power-on → reachable on the tailnet | — | ≤ 8 s | |
-| 3 | Base image: bootloader + kernel + initramfs, compressed | 4.1 MB FIT (zstd, ADR 0020) | ≤ 3 MB | ≈ 1.5 MB |
+| 3 | Base image, compressed: FIT (kernel + initramfs + DTB); the bootloader counts once P1 ships our own | 3.7 MB FIT (zstd, own busybox: ADR 0020, 0021) | ≤ 3 MB | ≈ 1.5 MB |
 | 4 | SD image (base + Tailscale layer); other layers live on NVMe, pulled per the manifest | 8.5 MB, base only | ≤ 32 MB | ≈ 20 MB |
 | 4b | All six applications as compressed (zstd) erofs layers | — | ≤ 150 MB | ≤ 100 MB: Node and Python dominate |
 | 5 | Base RAM (MemTotal − MemAvailable) | 35 MB | ≤ 24 MB | ≈ 12 MB |
@@ -70,7 +70,7 @@ The board boots from our card with no laptop and no UART.
 - **Watchdog.** Port the vendor `x1_wdt.c` to mainline and send it upstream. This must land before the first mainline boot.
 - **Mainline boot.** Boot mainline on our card. Re-test patch 0003 there; drop it if mainline does not need it.
 - **Onboard radios.** Wi-Fi AP6256 via `brcmfmac` over SDIO and Bluetooth via `hci_uart` + `btbcm`. Remove the USB dongle, which costs 145 IRQ/s and a USB stack in the boot path.
-- **Kernel trim:** compressed `Image`, no crypto self-tests (−345 KB), smaller printk buffers (−460 KB), kernel hardening (`STRICT_KERNEL_RWX`, stack protector, hardened usercopy) with its cost measured.
+- **Kernel trim:** smaller printk buffers (−460 KB RAM, not image: they are zeros in the compressed FIT), kernel hardening (`STRICT_KERNEL_RWX`, stack protector, hardened usercopy) with its cost measured.
 - **Gate:** targets 1, 3, 5, 9 and 10; 1000 boots in a row.
 
 ### P3: Layers and OTA
