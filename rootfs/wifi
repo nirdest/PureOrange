@@ -19,7 +19,9 @@ take() {
 	if [ ${#p} = 64 ] && case $p in *[!0-9a-f]*) false;; esac; then q=$p
 	else [ -z "$(printf %s "$p" | tr -d ' -~')" ] && [ ${#p} -ge 8 ] && [ ${#p} -le 63 ] || return 1
 		q="\"$p\""; fi
-	umask 077; printf 'network={\n\tssid=%s\n\tpsk=%s\n}\n' "$s" "$q" > /run/wifi.conf
+	# the new network first, the provisioned one kept as fallback: one bad request must not
+	# lock the board out until reboot
+	umask 077; { printf 'network={\n\tssid=%s\n\tpsk=%s\n\tpriority=1\n}\n' "$s" "$q"; cat /etc/wpa_supplicant.conf; } > /run/wifi.conf
 }
 ap() {
 	stop; ip addr add 192.168.4.1/24 dev $wl
