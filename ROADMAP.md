@@ -1,84 +1,132 @@
 # Roadmap
 
-Each milestone ends with measurements committed to `results/` and compared to the baseline. Targets are research guides: when one proves unreachable, record the evidence.
+## North star
+**Insert a card and power on. Within 4 s the board is on the network. Everything it runs is declared in git, built byte-for-byte reproducibly, verified before it runs, isolated from everything else, and revertible without touching the board.**
 
-## Baseline: stock Orange Pi Ubuntu 24.04, kernel 6.6.63-ky (2026-12-04)
-Source: `../orangepi-rv2` reports.
-- Kernel `Image` 34.5 MB, initrd 22.8 MB, `/lib/modules` 224 MB.
-- Idle at 48–50 °C with governor `performance`, 46 °C with schedutil. IRQs 528–727/s.
-- `systemd-analyze` reports 33 s from kernel start to graphical. A full reboot takes about 65 s. 1 in 4 warm reboots hang.
-- About 470 MiB RAM in use with services. Power not yet measured: the PMIC reads 0 mA, so an external USB-C meter is required.
+PureOrange stays a Linux system: the requirements below rule out anything else today (see [research](docs/research/os-architecture.md)). The ambition is in what surrounds the kernel:
+- a base OS of a few megabytes;
+- applications as separate, verified, sandboxed layers, so Linux compatibility never inflates the base;
+- updates and recovery that never need a human at the board.
+
+## Non-negotiable requirements
+- **Linux applications run unmodified.** That covers Tailscale, Transmission, Claude Code, Codex CLI, Hermes Agent and Podman, with all their dependencies.
+- **Hardware:** Ethernet, Wi-Fi, Bluetooth, USB, SD, NVMe.
+- **Recovery without physical access.** If Wi-Fi is lost, a phone or MacBook can bring the board back online and hand it a new SSID and password.
+- **Declarative, immutable, reproducible.** A minimal base; applications added declaratively, only when needed. GitOps, deterministic builds, secret management, atomic updates and rollback.
+- **Observable at minimal overhead:** metrics, logs, and profiling of critical components.
+- **Never traded away for size:** security, recovery, required functionality.
+- **The working system is the baseline.** Every phase is measured against the last good release, and the stock card stays untouched.
 
 ## Targets
-| Metric | Target | Research goal |
-|---|---|---|
-| Idle RAM | < 100 MB | < 30 MB |
-| Uncompressed kernel | < 10 MB | < 5 MB |
-| Linux start → SSH | < 10 s | |
-| Power | < 2 W | |
-| Idle temperature | < 40 °C (state the ambient) | |
-| Reboots in a row | 100 | |
-| Build | byte-reproducible, no drift | |
+Current = v0.5.0, measured. G1 = the target for this roadmap. Limit = the estimated physical or architectural floor on this board. Each number is accepted only from `results/measurements.jsonl`, A/B against the previous release.
 
-## Milestones
-- [x] **M0 Repo and method.** Docs, ADRs, pinned container, reproducible build.
-- [x] **M1 Minimal boot** (2026-12-05). The kernel (`allnoconfig` + 39 symbols + 1 patch) and a busybox initramfs boot to an interactive UART shell. Boots are one-shot, and the board returns to stock automatically via PMIC reboot.
-  - `Image` **5.04 MB**, with the initramfs included (stock: 34.5 + 22.8 MB). Builds are byte-reproducible.
-  - Kernel start → userspace ready: **0.83 s** (stock: about 33 s to graphical).
-  - RAM used: **26.3 MB** (MemTotal − MemAvailable).
-  - It took 6 boots: the UART needed DMA → patch 0001 dropped DMA, the dram_range supplier was missing, and regulators were needed for the PMIC. See `results/measurements.jsonl`.
-- [x] **M2 Base platform** (2026-12-05). Measured idle over 60 s after a 120 s settle, against stock Ubuntu (schedutil):
-  - IRQs **26/s** (stock 597/s): `NO_HZ_IDLE` + `HIGH_RES_TIMERS`. With `allnoconfig`'s periodic tick it was 2008/s.
-  - Idle **42–43 °C** (stock 52.9 °C), with no heatsink and ambient not measured. The gain comes from cpufreq + schedutil. Those needed the PMU power domains (`KY_PM_DOMAINS` + `MFD_SYSCON`), so that the PMIC, which supplies the CPU, probes before cpufreq.
-  - Thermal sensors and the CPU cooling device are up.
-  - **Watchdog guards the whole boot** (patch 0002): the core pings it until `/init` feeds it. A hang resets the board in 15–60 s with no human involved.
-  - **cpuidle rejected** (ADR 0006): vendor OpenSBI does not resume from non-retentive suspend, and retentive suspend is worse than WFI.
-  - RAM 28 MB, `Image` 5.1 MB.
-- [x] **M3 Connectivity and SSH** (2026-12-05). The board has no cable, so the uplink is Wi-Fi: an MT7601U on the onboard USB hub (DWC3/xHCI). WPA2 via a static `wpa_supplicant`, DHCP via busybox `udhcpc`, and `dropbear` with key-only auth (ADR 0007).
-  - Linux start → SSH login: **7.8 s** (target < 10 s); IP address at 7.3 s. Wi-Fi interface at 2.9 s, associated at 4.6 s.
-  - Root causes found along the way:
-    - The K1's DMA is not cache-coherent, so it needs `RISCV_ISA_ZICBOM` + `RISCV_ISA_SVPBMT`. `allnoconfig` drops both.
-    - The SoC TRNG (`HW_RANDOM_KY`) is needed, or `wpa_supplicant` waits 6 s for entropy.
-  - `Image` with the initramfs is 9.9 MB, at the 10 MB limit. Static glibc binaries account for about 1.9 MB of that.
-- [x] **M4 Immutable root and A/B** (2026-12-06, ADR 0008).
-  - **Immutable root.** The root is rebuilt in RAM every boot from a verified, byte-reproducible initrd. Nothing is written back, so nothing drifts. Persistent `/var` waits until something needs it, and the user picks where it lives.
-  - **A/B FIT slots** `/boot/po/{a,b}.itb`. U-Boot `bootm` checks the sha256 of the kernel, initrd and dtb. If a slot fails to load or verify, the board resets into stock.
-  - **Rollback is orchestrated by the host:**
-    - `tools/po try` promotes a slot only after it boots, joins Wi-Fi and accepts an SSH login.
-    - A good slot was promoted and a corrupted one rejected.
-    - A boot counter on the device is impossible without writes to the stock boot path.
-  - **100 consecutive boots, PureOrange → PureOrange: 100/100 pass,** with no watchdog resets. This needed no power switch.
-    - Userspace ready in 1.34 s (median), max 1.36 s.
-    - IP address in 7.34 s (median); p90 8.4 s, max 14.6 s (one slow DHCP).
-  - Kernel `Image` alone is 6.4 MB (target < 10 MB). Initrd 3.6 MB.
-- [x] **M5 GitOps, signing and secrets** (2026-12-06, ADR 0009, 0010, 0012).
-  - **Secrets out of the image.** `po.itb` is device-neutral. Secrets live in git as one age-encrypted bundle, `secrets/device.env.age`, and reach the board as `/boot/po/secrets.cpio`, appended to the initrd at boot. `sops` is not in the Debian snapshot, and plain `age` covers four values.
-  - **Cross-host reproducibility.** CI (GitHub Actions, amd64) rebuilt v0.1.0 byte-identical to the arm64 laptop build: all six artifacts.
-  - **Signed releases.** The maintainer signs `SHA256SUMS` with `ssh-keygen -Y`. CI publishes only if its bytes match and the signature verifies, so it holds no secrets.
-  - **Pull and gate.** `tools/po pull v0.1.0`: stock Ubuntu downloaded the release, verified signature and sha256, and wrote the inactive slot; `tools/po try` promoted it. With a foreign signer key, `pull` exited 255. The inactive slot, which held a different image, kept its mtime and size, and the temp dir was removed.
-- [x] **M6 Observability** (2026-12-06, ADR 0011).
-  - **Metrics endpoint.** `http://<board>:9100/cgi-bin/metrics` serves Prometheus text, from busybox `httpd` plus one sh script. 17 series, scraped over Wi-Fi at 7.7 s uptime.
-  - **Health checks.** `tools/po try` gates on boot, network, SSH login, and records a metrics scrape.
-  - **Open, needs hardware or a collector.**
-    - Power (< 2 W target) needs an external USB meter.
-    - Remote logs need a syslog collector (`syslogd -R`).
-- [x] **M7 Optimize and harden** (2026-12-06, ADR 0013). Each step passed `tools/po try` (boot, Wi-Fi, SSH, metrics), and the result passed 20/20 consecutive boots.
-  - **Done.**
-    - Recovery nets are built into the kernel (WDT open timeout, panic reboot), after a typed-bootargs failure needed a power cycle (m7-ssetenv). Verified: an unfed boot reset at 31.5 s; 20/20 consecutive boots after.
-    - Recovery net: `/init` freezes the watchdog feeder before `reboot -f`, so a CPU wedged in the kernel still ends in a WDT reset (m7-wedge).
-    - Kernel `Image` shrank 6.4 → 4.9 MB, and PO-READY 1.34 → 0.97 s. The changes: `EXPERT` (allnoconfig drops default-on BLOCK, IO_URING, AIO, VT, SLUB_DEBUG…), `-Os`, no signed-regdb RSA, no vector.
-    - httpd runs as uid 65534.
-    - `measure` reports the top IRQ sources.
-  - **Rejected after measuring.**
-    - Removing `clk_ignore_unused` with the stock CCU driver: the kernel hangs at the unused-clock disable. Patch 0003 fixed that (ADR 0014).
-    - `nr_cpus=4`: the difference was within noise.
-  - **Open.**
-    - Measure the power effect of patch 0003 (21 unused clocks gated, no thermal gain; ADR 0014).
-    - Coalesce the dongle's ~145 xHCI IRQ/s (`imod-interval-ns`).
-    - `freq_list` for faster Wi-Fi association.
-    - Power with an external meter.
-- [ ] **Later.**
-  - Mainline kernel (≥ 7.2) once reset, watchdog and USB2 land.
-  - Compressed `Image` in the FIT (~0.2 s of SD read), kernel size below 3 MB.
-  - Other boards and architectures.
-  - Nix if its reproducibility beats the container on cost.
+| # | Metric | Current | G1 | Limit |
+|---|---|---|---|---|
+| 1 | Power-on → IP | ≈ 14 s (3 s of it autoboot) | ≤ 5 s | ≈ 3.5 s (DDR training 0.85, boot 0.3, kernel 0.3, Wi-Fi + DHCP ≈ 2) |
+| 2 | Power-on → reachable on the tailnet | — | ≤ 8 s | |
+| 3 | Base image: bootloader + kernel + initramfs, compressed | 8.5 MB FIT | ≤ 3 MB | ≈ 1.5 MB |
+| 4 | Whole SD image, all six applications | — | ≤ 700 MB | ≈ 400 MB |
+| 5 | Base RAM (MemTotal − MemAvailable) | 35 MB | ≤ 24 MB | ≈ 12 MB |
+| 6 | Idle RAM with Tailscale + Transmission | — | ≤ 120 MB | |
+| 7 | Peak RAM, all six applications | — | ≤ 1.5 GB, no OOM in 24 h | |
+| 8 | Our code on the device | ≈ 470 lines of sh | ≤ 3000 lines, update agent, provisioning and metrics included | |
+| 9 | Out-of-tree kernel patches | 4, on a frozen vendor tree | ≤ 1 (watchdog, sent upstream) | 0 |
+| 10 | Kernel freshness | 6.6.164 (vendor fork + stable) | mainline, ≤ 30 days behind | |
+| 11 | Update | laptop + UART, whole FIT | over the tailnet, changed layers only; switch ≤ 60 s; automatic rollback ≤ 90 s | power cut at any instant: 1000/1000 still boot |
+| 12 | Recovery when Wi-Fi is lost | needs the board | ≤ 2 min, no physical access, 100 % of scripted scenarios | |
+| 13 | Reliability | 100 boots in a row | 1000 boots in a row; 30 days of uptime | |
+| 14 | Exposed network services | SSH + metrics on the LAN | none on the LAN; management only via the tailnet | |
+| 15 | Application isolation | none (one process space, root) | every layer in its own namespaces, cgroup, seccomp and Landlock, with only its own secrets | |
+| 16 | Boot chain | vendor U-Boot from the card, FIT sha256 only | own U-Boot on our card, signed FIT, rollback by bootcount | real root of trust needs eFuse secure boot (irreversible: owner's call) |
+| 17 | Reproducibility | base byte-identical on arm64 and amd64 | whole SD image byte-identical; cold build ≤ 15 min; offline from a source mirror | independent toolchain (diverse double-compiling) |
+| 18 | Observability overhead | metrics CGI, kmsg | < 1 % CPU, < 5 MB RAM; `perf` sampling on demand | |
+| 19 | Energy | not measured | baseline in W; −30 % awake idle vs stock; −90 % average in scheduled-sleep mode | |
+| 20 | Idle temperature | 40.7–40.9 °C | < 40 °C at a stated ambient | |
+
+## Phases
+Every phase has a gate: its targets measured on the board, an A/B against the last release, `tools/po soak` passing, and an independent review of anything that touches boot, update, network or secrets. A phase that misses its gate is reverted or re-planned. It is never merged on hope.
+
+### Phase I: Minimal Linux on the stock card (done, v0.1–v0.5)
+- `allnoconfig` + 95 symbols. Kernel 4.9 MB, userspace ready in 0.96 s, IP in 7.4 s, RAM 35 MB.
+- A/B FIT slots, trial-and-promote, signed releases that CI reproduces byte for byte.
+- age-encrypted secrets that never touch the host disk.
+- 100/100 boots in a row; built-in watchdog and panic recovery.
+- Vendor kernel 6.6.63 + stable 6.6.164.
+- Details: git history, ADRs 0001–0017, `results/`.
+
+### P1: Own card
+The board boots from our card with no laptop and no UART.
+- **Card image.** Written by `tools/po card`: bootinfo, FSBL, env and U-Boot at the vendor offsets (sectors 0/256/768/1664), then one ext4 boot partition, a few MB, holding the slots.
+- **Own U-Boot.** Built from the vendor `v2022.10-ky` source, pinned: `bootdelay=0`, FIT signatures on, Ethernet probe and USB scan off.
+- **Rollback on the device.** `boot.scr` counts trial boots in a file using `ext4write`, and Linux confirms a good boot. U-Boot falls back to the previous slot with no host.
+- **Gate:**
+  - power-on → IP ≤ 8 s;
+  - a broken slot is rolled back with no human;
+  - 100 boots in a row from the card;
+  - the stock card still boots unchanged.
+
+### P2: Mainline and onboard radios
+- **Watchdog.** Port the vendor `x1_wdt.c` to mainline and send it upstream. This must land before the first mainline boot.
+- **Mainline boot.** Boot mainline on our card. Re-test patch 0003 there; drop it if mainline does not need it.
+- **Onboard radios.** Wi-Fi AP6256 via `brcmfmac` over SDIO and Bluetooth via `hci_uart` + `btbcm`. Remove the USB dongle, which costs 145 IRQ/s and a USB stack in the boot path.
+- **Kernel trim:** compressed `Image`, no crypto self-tests (−345 KB), smaller printk buffers (−460 KB), kernel hardening (`STRICT_KERNEL_RWX`, stack protector, hardened usercopy) with its cost measured.
+- **Gate:** targets 1, 3, 5, 9 and 10; 1000 boots in a row.
+
+### P3: Layers and OTA
+- **Layers.** Applications ship as read-only erofs images, checked by dm-verity, addressed by content hash and signed per release.
+- **Manifest.** `device.toml` in git declares the base version, the layers and the per-layer secrets. CI builds the layers from pinned packages (Alpine riscv64, or a Debian snapshot where glibc is needed).
+- **Update agent.** Rust, ≤ 1500 lines. It pulls the signed manifest over the tailnet, fetches changed layers only, verifies, stages and switches atomically, and rolls back on a failed health check.
+- **Tailscale** is the first layer. After it lands, management no longer needs the LAN or the UART.
+- **Gate:** targets 2, 11 and 14. The update and rollback state machine passes a TLA+ model check, and 1000 relay power cuts during updates all leave a bootable board.
+
+### P4: Applications
+- **Podman, rootless.** Kernel set: namespaces, cgroup v2, overlayfs, seccomp, nftables or pasta.
+- **Transmission, Codex CLI, Claude Code, Hermes Agent.** Codex is built from source for riscv64. Claude Code runs via npm on Node with a system `ripgrep`.
+- **Sandboxing.** Every application runs as its own user in its own namespaces, with cgroup limits. Its secrets come only from its own tmpfs. AI agents never see other layers' keys.
+- **Memory:** zram, plus a measured RSS budget for each layer.
+- **Gate:** targets 4, 6, 7 and 15; all six applications pass a 24-hour workload with no OOM.
+
+### P5: Recovery without physical access
+1. **Fallback network.** A phone or Mac hotspot is pre-provisioned. The board joins it, reaches the tailnet, and is re-provisioned over SSH. This adds no new code and keeps WPA2/3 crypto.
+2. **Bluetooth PAN tethering** from a pre-paired phone gives an IP, then the tailnet. Bonding keys live in the secrets bundle.
+3. **Optional BLE provisioning.** Only if 1 and 2 leave a real gap. It needs its own authenticated, encrypted protocol: Improv sends credentials in cleartext.
+- **Gate:** target 12, over scripted scenarios: password changed, AP gone, AP channel moved.
+
+### P6: Energy
+- **Baseline first.** An external USB-C meter, stock vs PureOrange, before any change.
+- **Levers, each one an A/B:**
+  - unused blocks off: the two GbE PHYs without a cable, HDMI/DPU, USB ports;
+  - DDR frequency levels;
+  - Wi-Fi power save;
+  - `deep` suspend with wake-on-WLAN and RTC for a scheduled-sleep mode.
+- **Gate:** targets 19 and 20.
+
+### P7: Proof
+- **Endurance:** 1000 boots in a row and a 30-day soak.
+- **Formal model:** a TLA+ model of update, rollback and bootcount, covering every crash point.
+- **Rust components:** cargo-fuzz and Kani on every parser that takes network or Bluetooth input.
+- **Review:** an independent red-team agent reviews every security-relevant change, and its findings go back to the author before merge.
+- **Gate:** targets 13, 17 and 18.
+
+## Research track (no merges without a phase gate)
+- **Asterinas** (Linux-ABI framekernel in safe Rust): revisit when RISC-V reaches Tier 1 and containers work.
+- **Rust in userspace** wherever new code parses untrusted input.
+- **eFuse secure boot of the K1.** It is the only real root of trust, and it is irreversible: the owner's decision only.
+- **Falcon mode** (SPL → OpenSBI → Linux) to cut U-Boot entirely.
+- **Diverse double-compiling** of the toolchain.
+
+## Rejected, with evidence
+| Option | Why |
+|---|---|
+| Own Rust kernel | Podman needs the full namespace, cgroup, overlayfs and seccomp semantics. K1 needs SDIO, Broadcom FullMAC, BT HCI, DWC3, PCIe/NVMe and PMIC drivers. A new kernel has no audit and no CVE flow, and would gain about 2× in size, not orders of magnitude |
+| MicroVMs (Firecracker, Kata) | The X60 cores have no H extension, so there is no KVM |
+| gVisor | No riscv64 |
+| A unikernel per application | No drivers for the real hardware, no containers |
+| NixOS as base | No riscv64 binary cache: builds take hours. Its ideas (pinned closures, generations) are taken anyway |
+| Improv Wi-Fi as is | Credentials in cleartext over BLE |
+
+## Owner decisions needed
+1. **Our own SD card with our own bootloader** (P1). The stock card stays untouched; AGENTS rule 2 needs a line for the new card.
+2. **NVMe for application data** (P4). It holds other projects today.
+3. **Bench hardware:** an external USB-C power meter (P6) and a USB-controlled power relay for automated power-cut tests (P3, P7), about 30 $.
+4. **Primary recovery path** (P5). Recommended: a pre-provisioned hotspot, with Bluetooth PAN second.

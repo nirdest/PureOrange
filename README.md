@@ -3,7 +3,7 @@
 A minimal, declarative, reproducible, immutable Linux OS. It is built from `allnoconfig` up: each feature is added only when a measurement justifies it.
 First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM).
 
-Status: **M7 done** (open items in [ROADMAP.md](ROADMAP.md): power, incl. patch 0003's effect; xHCI IRQ coalescing).
+Status: **Phase I done** (v0.5.0: vendor kernel + stable 6.6.164). Next: an own SD card with its own bootloader, mainline, verified application layers and OTA. Goals and phases in [ROADMAP.md](ROADMAP.md).
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
 - It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and has an IP about 7.4 s after kernel start (soak median, `PO-NET`); a first SSH login was measured at 7.8 s (M3).
 - It passed 100/100, then 20/20 after the M7 kernel trim, consecutive boots, and returns to stock by itself.
