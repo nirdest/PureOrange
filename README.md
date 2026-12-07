@@ -15,7 +15,7 @@ Status: **Phase I done** (v0.5.0: vendor kernel + stable 6.6.164). Next: an own 
 | Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **4.9 MB** (+3.6 MB initrd with Wi-Fi, SSH, metrics) |
 | Kernel start → userspace | ~33 s (to graphical) | **0.97 s** |
 | Kernel start → IP / SSH login | — | **7.4 s** median IP (`PO-NET`, soak; max 8.9 s); SSH login 7.8 s (one M3 run) |
-| Idle IRQs / temperature | 597/s, 52.9 °C | **~180/s, 40.7–40.9 °C** (145/s are the USB Wi-Fi dongle) |
+| Idle IRQs / temperature | 597/s, 52.9 °C | **29/s, 40.75 °C avg / 41.0 °C max** (onboard Wi-Fi, ADR 0018) |
 | Reboots in a row | 1 in 4 warm reboots hang | **100/100**, then **20/20** after the M7 trim |
 | RAM, MemTotal − MemAvailable | ~470 MiB (with services) | **36 MB** (about 23 MB actually allocated; the rest is the kernel's free-page reserve) |
 | Kernel config | 1725 `=y` / 700 `=m`, debug on | `allnoconfig` + [93 symbols](kernel/rv2.config) + [2 patches](kernel/patches), no modules |

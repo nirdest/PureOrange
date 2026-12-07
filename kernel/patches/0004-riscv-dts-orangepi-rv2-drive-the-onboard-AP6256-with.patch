@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Tue, 18 Mar 2025 02:29:27 +0000
+Subject: [PATCH] riscv: dts: orangepi-rv2: drive the onboard AP6256 with
+ brcmfmac
+
+The vendor tree describes the AP6256 (BCM43456 on SDIO, sdhci1) for the
+out-of-tree bcmdhd driver, powered by its private ky,rf-pwrseq. Describe it
+the upstream way instead: mmc-pwrseq-simple on WL_REG_ON (GPIO 67) and a
+brcm,bcm4329-fmac child, so the in-tree brcmfmac binds. The chip does AP
+and station at once (the USB MT7601U cannot do AP), which the recovery
+access point needs.
+---
+ arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+index 3708cfee2d..dbc1683bc0 100644
+--- a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
++++ b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+@@ -184,6 +184,13 @@ led1 {
+ 	/* 	vin-supply = <&dc_12v>; */
+         /* }; */
+ 
++	/* AP6256 WL_REG_ON: held low (off) until the SDIO host probes, then released */
++	wifi_pwrseq: wifi-pwrseq {
++		compatible = "mmc-pwrseq-simple";
++		reset-gpios = <&gpio 67 GPIO_ACTIVE_LOW>;
++		post-power-on-delay-ms = <100>;
++	};
++
+ 	ap6256_wifi: ap6256_wifi {
+ 		compatible = "android,bcmdhd_wlan";
+ 		gpio_wl_reg_on = <&gpio 67 GPIO_ACTIVE_HIGH>;
+@@ -749,6 +756,9 @@ SDHCI_QUIRK2_SET_AIB_MMC
+ 
+ /* SDIO */
+ &sdhci1 {
++	mmc-pwrseq = <&wifi_pwrseq>;
++	#address-cells = <1>;
++	#size-cells = <0>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&pinctrl_mmc2>;
+ 	bus-width = <4>;
+@@ -776,6 +786,11 @@ SDHCI_QUIRK2_BROKEN_PHY_MODULE
+ 	ky,rx_tuning_limit = <50>;
+ 	ky,sdh-freq = <375000000>;
+ 	status = "okay";
++	/* upstream brcmfmac instead of the out-of-tree bcmdhd; in-band SDIO interrupt */
++	wifi@1 {
++		reg = <1>;
++		compatible = "brcm,bcm4329-fmac";
++	};
+ };
+ 
+ /* eMMC */

@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Tue, 18 Mar 2025 02:29:27 +0000
+Subject: [PATCH 5/6] riscv: dts: orangepi-rv2: keep the SD card and eMMC hosts
+ off
+
+Building the SDHCI driver for the onboard Wi-Fi (sdhci1) also probes the SD
+card host, which carries the stock root, and the eMMC host. PureOrange runs
+from RAM and must not touch the stock card at all: disable both hosts.
+---
+ arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+index dbc1683bc0..5dcc608469 100644
+--- a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
++++ b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+@@ -1209,3 +1209,12 @@ &pwm7 {
+ 	pinctrl-0 = <&pinctrl_pwm7_0>;
+ 	status = "disabled";
+ };
++
++/* PureOrange never touches the SD card (the stock root) or the eMMC: their hosts stay off */
++&sdhci0 {
++	status = "disabled";
++};
++
++&sdhci2 {
++	status = "disabled";
++};

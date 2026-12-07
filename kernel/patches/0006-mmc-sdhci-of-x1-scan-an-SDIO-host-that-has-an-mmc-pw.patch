@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Tue, 18 Mar 2025 02:29:27 +0000
+Subject: [PATCH 6/6] mmc: sdhci-of-x1: scan an SDIO host that has an
+ mmc-pwrseq
+
+The vendor driver marks every SDIO-capable host as already scanned, because
+its out-of-tree bcmdhd powers the card and triggers the rescan itself. With
+an upstream mmc-pwrseq (and brcmfmac) nothing ever rescans, so the AP6256
+was never enumerated. Skip the initial scan only when there is no pwrseq.
+---
+ drivers/mmc/host/sdhci-of-x1.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mmc/host/sdhci-of-x1.c b/drivers/mmc/host/sdhci-of-x1.c
+index 9484de5d67..310d3d00ad 100644
+--- a/drivers/mmc/host/sdhci-of-x1.c
++++ b/drivers/mmc/host/sdhci-of-x1.c
+@@ -1685,8 +1685,9 @@ static int ky_sdhci_probe(struct platform_device *pdev)
+ 	host->mmc_host_ops.init_card = ky_init_card_quriks;
+ 	host->mmc_host_ops.enable_sdio_irq = ky_enable_sdio_irq;
+ 
+-	if (!(host->mmc->caps2 & MMC_CAP2_NO_SDIO)) {
+-		/* skip auto rescan */
++	if (!(host->mmc->caps2 & MMC_CAP2_NO_SDIO) && !host->mmc->pwrseq) {
++		/* skip auto rescan: bcmdhd powers the card and rescans itself. With an
++		 * mmc-pwrseq the core powers it, so the normal scan must run. */
+ 		host->mmc->rescan_entered = 1;
+ 	}
+ #if BOOTPART_NOACC_DEFAULT

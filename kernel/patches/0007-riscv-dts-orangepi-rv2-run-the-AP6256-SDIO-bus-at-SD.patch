@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Tue, 18 Mar 2025 02:29:27 +0000
+Subject: [PATCH] riscv: dts: orangepi-rv2: run the AP6256 SDIO bus at SDR50
+
+At SDR104 (187.5 MHz) the delay tuning finds fragmented pass windows and
+brcmfmac hit SDIO timeouts (-110, bus sleep and ctrlframe tx) right after
+firmware load on 2 of 10 boots, leaving the board without Wi-Fi. SDR50
+(100 MHz, 4 bit, ~50 MB/s) is still several times what the radio moves.
+---
+ arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+index 5dcc608469..44eae9986b 100644
+--- a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
++++ b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+@@ -771,6 +771,7 @@ &sdhci1 {
+ 	/delete-property/ enable-sdio-wakeup;
+ 	ky,sdh-host-caps-disable = <(
+ 			MMC_CAP_UHS_DDR50 |
++			MMC_CAP_UHS_SDR104 |
+ 			MMC_CAP_NEEDS_POLL
+ 			)>;
+ 	ky,sdh-quirks = <(

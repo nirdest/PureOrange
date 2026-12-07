@@ -14,7 +14,10 @@ dir /www/cgi-bin 0755 0 0
 file /www/cgi-bin/metrics ${PO_SRC}/rootfs/metrics 0755 0 0
 dir /lib 0755 0 0
 dir /lib/firmware 0755 0 0
-file /lib/firmware/mt7601u.bin /opt/rv/usr/lib/firmware/mediatek/mt7601u.bin 0644 0 0
+# onboard AP6256 (BCM43456): firmware and the RV2 NVRAM, pinned by sha256 in the Containerfile
+dir /lib/firmware/brcm 0755 0 0
+file /lib/firmware/brcm/brcmfmac43456-sdio.bin /opt/rv/brcm/brcmfmac43456-sdio.bin 0644 0 0
+file /lib/firmware/brcm/brcmfmac43456-sdio.txt /opt/rv/brcm/brcmfmac43456-sdio.txt 0644 0 0
 dir /etc 0755 0 0
 file /etc/passwd ${PO_SRC}/rootfs/passwd 0644 0 0
 file /etc/udhcpc.script ${PO_SRC}/rootfs/udhcpc.script 0755 0 0
