@@ -63,9 +63,14 @@ $O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/initramfs.list > initrd.cpio
 cp $O/arch/riscv/boot/Image Image
 cp $O/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dtb rv2.dtb
 cp $O/.config config
+# zstd -19, single-threaded (byte-stable): booti unpacks the Image to kernel_addr_r via the
+# vendor env's kernel_comp_addr_r; the kernel unpacks the initrd (RD_ZSTD). Pad the initrd
+# to 512: the secrets cpio U-Boot appends must start 4-aligned, and the kernel skips zeros.
+zstd -19 -T1 --zstd=wlog=20 -qf Image -o Image.zst   # window 1 MB < kernel_comp_size
+zstd -19 -T1 -qf initrd.cpio -o initrd.zst && truncate -s %512 initrd.zst
 # one FIT per slot: kernel + initrd + dtb, each sha256-checked by bootm; SOURCE_DATE_EPOCH
 # pins its timestamp
 cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
 mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
-sha256sum Image initrd.cpio rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
+sha256sum Image initrd.cpio Image.zst initrd.zst rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
 cat SHA256SUMS

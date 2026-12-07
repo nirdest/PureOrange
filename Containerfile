@@ -8,7 +8,7 @@ RUN rm -f /etc/apt/sources.list.d/* \
  && echo "deb-src [check-valid-until=no] http://snapshot.debian.org/archive/debian/${SNAPSHOT} trixie main" >> /etc/apt/sources.list \
  && dpkg --add-architecture riscv64 \
  && apt-get update \
- && apt-get install -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends zstd \
       gcc libc6-dev libssl-dev make bc bison flex git ca-certificates gcc-riscv64-linux-gnu libc6-dev-riscv64-cross pkgconf dpkg-dev xz-utils bzip2 u-boot-tools device-tree-compiler age openssl curl \
  && cd /tmp && apt-get download busybox-static:riscv64 libnl-3-dev:riscv64 libnl-genl-3-dev:riscv64 \
  && for d in libnl-*.deb; do dpkg-deb -x $d /opt/rv; done \

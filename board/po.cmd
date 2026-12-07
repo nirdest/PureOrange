@@ -6,8 +6,9 @@
 setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=7 printk.time=1 ${po_args}
 echo "PO slot=${slot}"
 setenv ok 0
-# imxtract checks each part's sha256 (verify defaults to on) and sets filesize
-if load mmc 0:1 0x40000000 /boot/po/${slot}.itb && imxtract 0x40000000 kernel ${kernel_addr_r} && imxtract 0x40000000 fdt ${fdt_addr_r} && imxtract 0x40000000 ramdisk ${ramdisk_addr_r}; then setenv ok 1; fi
+# imxtract checks each part's sha256 (verify defaults to on) and sets filesize. booti sizes
+# its zstd workspace by kernel_comp_size (vendor env: 256 MB, which fails): use the real size.
+if load mmc 0:1 0x40000000 /boot/po/${slot}.itb && imxtract 0x40000000 kernel ${kernel_addr_r} && setenv kernel_comp_size ${filesize} && imxtract 0x40000000 fdt ${fdt_addr_r} && imxtract 0x40000000 ramdisk ${ramdisk_addr_r}; then setenv ok 1; fi
 if test "${ok}" = 1; then
 	setexpr rd_end ${ramdisk_addr_r} + ${filesize}
 	# the kernel unpacks concatenated cpio archives; gen_init_cpio pads each to 512 bytes

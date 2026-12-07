@@ -4,13 +4,13 @@
 	#address-cells = <1>;
 	images {
 		kernel {
-			data = /incbin/("Image");
+			data = /incbin/("Image.zst");
 			type = "kernel"; arch = "riscv"; os = "linux"; compression = "none";
 			load = <0x11000000>; entry = <0x11000000>;
 			hash { algo = "sha256"; };
 		};
 		ramdisk {
-			data = /incbin/("initrd.cpio");
+			data = /incbin/("initrd.zst");
 			type = "ramdisk"; arch = "riscv"; os = "linux"; compression = "none";
 			hash { algo = "sha256"; };
 		};
