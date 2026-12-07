@@ -25,6 +25,11 @@
 - **Started per application** in its own mount and PID namespace, with cgroup v2 memory limits so one OOM does not take down Wi-Fi recovery. Tailscale stays in the base layer.
 - **Kernel additions to measure:** BLOCK, NVMe, ext4 (read-only mount of the shared disk first), EROFS, OVERLAY_FS, namespaces (MNT/PID/NET/UTS/IPC/USER) and cgroups (MEMCG, CPU). Each one gets a reason in `rv2.config`.
 
+## Measured (build only, not booted)
+- The full set (BLOCK, PCI + PCI_MSI + PCI_X1_HOST, NVMe, ext4, EROFS, OVERLAY_FS, the namespaces, SYSVIPC, CGROUPS + MEMCG + PIDS, SHMEM/TMPFS) grows the zstd kernel from 2 270 706 to 2 791 633 bytes (+521 KB, +23 %).
+- The vendor `PCIE_KY` cannot be enabled: it depends on `PCI_MSI_IRQ_DOMAIN`, which no longer exists in 6.6. `PCI_X1_HOST` works.
+- **Option worth measuring:** ship these as a second kernel config (an "apps" FIT). The recovery-only base would then keep the small kernel.
+
 ## Prerequisites
 - **Resident mode** (supersedes ADR 0008's "always back to stock"). It requires remote management over the tailnet to work, which needs `TS_AUTHKEY`, and a reboot path that cannot hang (ADR 0024, verified on hardware).
 - **A safe NVMe mount rule** (rule 3 in AGENTS). The shared filesystem is mounted read-only unless the journal is clean, and only `/mnt/pureorange` is ever written.
