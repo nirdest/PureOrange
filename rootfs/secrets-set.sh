@@ -6,7 +6,7 @@
 set -eu
 umask 077
 k=$1
-case $k in WIFI_SSID|WIFI_PSK|SSH_HOST_KEY|AUTHORIZED_KEYS) ;; *) echo "unknown key $k" >&2; exit 2;; esac
+case $k in WIFI_SSID|WIFI_PSK|SSH_HOST_KEY|AUTHORIZED_KEYS|RECOVERY_PSK) ;; *) echo "unknown key $k" >&2; exit 2;; esac
 d=$(mktemp -d); trap 'rm -rf $d' EXIT
 b=/src/secrets/device.env.age
 if [ -e $b ]; then age -d -i /key $b > $d/env; else : > $d/env; fi

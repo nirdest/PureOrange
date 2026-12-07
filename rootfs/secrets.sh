@@ -18,6 +18,11 @@ hexssid=$(printf %s "$ssid" | od -An -v -tx1 | tr -d ' \n')
 psk=$(openssl kdf -keylen 32 -kdfopt digest:SHA1 -kdfopt "pass:$pass" -kdfopt "salt:$ssid" \
 	-kdfopt iter:4096 PBKDF2 | tr -d ':\n' | tr A-F a-f)
 printf 'network={\n\tssid=%s\n\tpsk=%s\n}\n' "$hexssid" "$psk" > $SEC/wpa_supplicant.conf
+# recovery access point (P5): fixed SSID, WPA2 PSK derived the same way
+ap=$(get RECOVERY_PSK)
+case ${#ap} in [89]|[1-5][0-9]|6[0-3]) ;; *) echo "RECOVERY_PSK must be 8..63 characters" >&2; exit 1;; esac
+openssl kdf -keylen 32 -kdfopt digest:SHA1 -kdfopt "pass:$ap" -kdfopt salt:PureOrange \
+	-kdfopt iter:4096 PBKDF2 | tr -d ':\n' | tr A-F a-f > $SEC/ap.psk
 get SSH_HOST_KEY > $SEC/host_key
 get AUTHORIZED_KEYS > $SEC/authorized_keys
 touch -d @$KERNEL_EPOCH $SEC/*

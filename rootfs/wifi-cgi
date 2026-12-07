@@ -1,0 +1,15 @@
+#!/bin/sh
+# POST ssid, psk (url-encoded) -> /run/wifi/req for the supervisor (rootfs/wifi), which
+# re-validates. Runs as nobody. SSID 1..32 bytes; passphrase 8..63 printable ASCII or 64 hex.
+ans() { printf 'Content-Type: text/html; charset=utf-8\r\n\r\n<!doctype html><meta charset=utf-8><p>%s<p><a href=/>Back</a>\n' "$1"; exit 0; }
+[ "$REQUEST_METHOD" = POST ] && [ "${CONTENT_LENGTH:-0}" -le 400 ] || ans "Bad request."
+body=$(head -c "$CONTENT_LENGTH")
+# a form encodes a space as '+'; a literal '+' arrives as %2B
+val() { v=$(printf %s "$body" | tr '&' '\n' | sed -n "s/^$1=//p" | head -1 | tr + ' '); httpd -d "$v"; }
+ssid=$(val ssid); psk=$(val psk)
+n=$(printf %s "$ssid" | wc -c); [ "$n" -ge 1 ] && [ "$n" -le 32 ] || ans "The network name must be 1 to 32 bytes."
+[ -z "$(printf %s "$psk" | tr -d ' -~')" ] || ans "The password contains characters Wi-Fi does not allow."
+[ ${#psk} -ge 8 ] && [ ${#psk} -le 64 ] || ans "The password must be 8 to 63 characters."
+umask 077
+{ printf %s "$ssid" | hexdump -v -e '/1 "%02x"'; echo; printf '%s\n' "$psk"; } > /run/wifi/req.tmp && mv /run/wifi/req.tmp /run/wifi/req
+ans "Connecting. This access point closes now; if the board cannot join the network, it reopens in about a minute."

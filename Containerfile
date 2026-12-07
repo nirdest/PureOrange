@@ -10,7 +10,8 @@ RUN rm -f /etc/apt/sources.list.d/* \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
       gcc libc6-dev libssl-dev make bc bison flex git ca-certificates gcc-riscv64-linux-gnu libc6-dev-riscv64-cross pkgconf dpkg-dev xz-utils bzip2 u-boot-tools device-tree-compiler age openssl curl \
- && cd /tmp && apt-get download busybox-static:riscv64 \
+ && cd /tmp && apt-get download busybox-static:riscv64 libnl-3-dev:riscv64 libnl-genl-3-dev:riscv64 \
+ && for d in libnl-*.deb; do dpkg-deb -x $d /opt/rv; done \
  && dpkg-deb -x busybox-static_*_riscv64.deb /opt/rv \
  && FW=https://raw.githubusercontent.com/orangepi-xunlong/firmware/db5e86200ae592c467c4cfa50ec0c66cbc40b158 \
  && mkdir -p /opt/rv/brcm && cd /opt/rv/brcm \

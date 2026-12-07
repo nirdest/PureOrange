@@ -52,5 +52,6 @@ Images are device-neutral. Secrets exist in plaintext only inside the container 
 - Never read debugfs `clk/clk_summary`: it wedges a CPU (m7-clksum).
 - Reset goes through the PMIC (spm8821 on I2C, `MFD_KY_PMIC`). OpenSBI 1.3 has no SRST.
 - The UART driver is `SERIAL_PXA_KY_X1` (`ky,pxa-uart`) and pinctrl is `pinconf-single-aib` (`PINCTRL_SINGLE`).
-- Network: both GbE ports have no cable. Uplink is a USB Wi-Fi dongle (MT7601U), so SSH in PureOrange needs either a cable or Wi-Fi.
+- Network: both GbE ports have no cable. The uplink is the onboard AP6256 (brcmfmac, SDIO at SDR50: SDR104 times out, ADR 0018). After 60 s without an address `/bin/wifi` opens the WPA2 recovery AP `PureOrange` with a web page for new credentials (ADR 0019). macOS redacts scanned SSIDs, so check the AP from the board side (`carrier`, `ps`).
+- initramfs lists: a `dir` line must come before any file under it. The kernel creates no parent directories, so the file silently goes missing.
 - Prior research (Russian): `../orangepi-rv2/` (reports, `experiments/LOG.md`, `HANDOFF.md`).

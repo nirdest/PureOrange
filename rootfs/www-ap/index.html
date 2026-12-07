@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width">
+<title>PureOrange Wi-Fi</title>
+<style>body{font:16px system-ui;max-width:24em;margin:2em auto;padding:0 1em}input,button{font:inherit;width:100%;margin:.3em 0 1em;padding:.5em;box-sizing:border-box}</style>
+<h1>PureOrange Wi-Fi</h1>
+<form method=post action=/cgi-bin/wifi>
+<label>Network name (SSID)<input name=ssid maxlength=32 required autocapitalize=off></label>
+<label>Password<input name=psk type=password minlength=8 maxlength=64 required></label>
+<button>Connect</button>
+</form>
+<p>The board leaves this access point and joins the network. If that fails, the access point comes back within about a minute.</p>

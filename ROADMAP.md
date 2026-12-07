@@ -88,6 +88,7 @@ The board boots from our card with no laptop and no UART.
 - **Gate:** targets 4, 6, 7 and 15; all six applications pass a 24-hour workload with no OOM.
 
 ### P5: Recovery without physical access (owner's choice: own access point + web page)
+Status: the access point, page and fallback work on the board (v0.7.0, ADR 0019). Still open: persisting credentials (needs P3 storage), a scan while the AP is up, and a scripted phone test.
 1. **Recovery access point.** If the board has no uplink for 60 s, the onboard radio (AP6256: AP and station at the same time; the MT7601U dongles cannot do AP) opens a WPA2 access point.
    - The AP's PSK comes from the secrets bundle.
    - busybox `httpd` serves one page on that interface only. It takes an SSID and password, validates them, writes them to `/mnt/pureorange` and rejoins the uplink. Its DHCP comes from busybox `udhcpd`.

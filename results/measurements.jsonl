@@ -55,3 +55,4 @@
 {"date": "2026-12-07", "label": "soak20", "boots": 20, "pass": 20, "fail": [], "stock_back": true, "ready_s_median": 1.16, "ready_s_max": 1.17, "net_s_median": 7.18, "net_s_max": 7.27}
 {"date": "2026-12-07", "label": "soak20", "boots": 20, "pass": 20, "fail": [], "stock_back": true, "ready_s_median": 1.15, "ready_s_max": 1.16, "net_s_median": 7.21, "net_s_max": 20.63}
 {"date":"2026-12-07","label":"p2-measure","settle_s":120,"secs":60,"intr_ps":29,"ctxt_ps":17,"idle_pct":99,"temp_avg_mc":40750,"temp_max_mc":41000,"mem_used_kb":35856,"note":"onboard AP6256 via brcmfmac at SDR50, MT7601U and mac80211 dropped (ADR 0018); v0.5.0 with the dongle: 189 IRQ/s, 325 ctxt/s, 42.2/43.0 C"}
+{"date": "2026-12-07", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.16, "ready_s_max": 1.16, "net_s_median": 7.22, "net_s_max": 7.28}

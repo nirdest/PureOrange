@@ -1,0 +1,49 @@
+#!/bin/sh
+# Wi-Fi supervisor (P5): station on wlan0; with no address for 60 s it opens the WPA2
+# recovery access point "PureOrange" (192.168.4.1), where a web page (www-ap) takes a new
+# SSID and password. Every 5 min in AP mode it retries the known network. Serial, not
+# concurrent: one interface, no iw. New credentials live in RAM until P3 storage exists.
+wl=wlan0 req=/run/wifi/req conf=/etc/wpa_supplicant.conf
+log() { read up _ < /proc/uptime; echo "PO-$1 uptime=${up}s" > /dev/kmsg; }
+stop() { killall -q wpa_supplicant udhcpc udhcpd; [ -n "${hp:-}" ] && kill $hp; hp=; ip addr flush dev $wl; }
+station() {
+	stop; [ -s /run/wifi.conf ] && conf=/run/wifi.conf
+	wpa_supplicant -B -i $wl -D nl80211 -c $conf
+	udhcpc -b -S -T 1 -t 30 -A 1 -i $wl -s /etc/udhcpc.script
+}
+online() { ip -4 addr show dev $wl | grep -q inet; }
+# root re-checks what the unprivileged CGI wrote, and writes the config itself
+take() {
+	{ read -r s; read -r p; } < $req; rm -f $req
+	case $s in *[!0-9a-f]*|'') return 1;; esac; [ ${#s} -le 64 ] || return 1
+	if [ ${#p} = 64 ] && case $p in *[!0-9a-f]*) false;; esac; then q=$p
+	else [ -z "$(printf %s "$p" | tr -d ' -~')" ] && [ ${#p} -ge 8 ] && [ ${#p} -le 63 ] || return 1
+		q="\"$p\""; fi
+	umask 077; printf 'network={\n\tssid=%s\n\tpsk=%s\n}\n' "$s" "$q" > /run/wifi.conf
+}
+ap() {
+	stop; ip addr add 192.168.4.1/24 dev $wl
+	printf 'network={\n\tssid="PureOrange"\n\tmode=2\n\tfrequency=2437\n\tkey_mgmt=WPA-PSK\n\tproto=RSN\n\tpairwise=CCMP\n\tgroup=CCMP\n\tpsk=%s\n}\n' \
+		"$(cat /etc/ap.psk)" > /run/ap.conf
+	wpa_supplicant -B -i $wl -D nl80211 -c /run/ap.conf
+	udhcpd /etc/udhcpd.conf
+	httpd -f -p 192.168.4.1:80 -h /www-ap -u 65534:65534 & hp=$!
+	log "AP ssid=PureOrange"
+}
+mkdir -p /run/wifi && chown 65534:65534 /run/wifi && chmod 700 /run/wifi
+for i in $(seq 40); do [ -e /sys/class/net/$wl ] && break; sleep 0.5; done
+log "WLAN dev=$wl"; ip link set $wl up
+down=0 mode=sta t=0
+# po.ap (test only): open the access point at once
+if grep -q po.ap /proc/cmdline; then ap; mode=ap; else station; fi
+while sleep 5; do
+	t=$((t + 5))
+	if [ $mode = sta ]; then
+		if online; then down=0; else down=$((down + 5)); fi
+		[ $down -ge 60 ] && { ap; mode=ap t=0; }
+	elif [ -s $req ]; then
+		if take; then log "WIFI new network"; else log "WIFI request rejected"; fi
+		station; mode=sta down=0
+	elif [ $t -ge 300 ]; then station; mode=sta down=0
+	fi
+done
