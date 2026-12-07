@@ -23,6 +23,9 @@ ap=$(get RECOVERY_PSK)
 case ${#ap} in [89]|[1-5][0-9]|6[0-3]) ;; *) echo "RECOVERY_PSK must be 8..63 characters" >&2; exit 1;; esac
 openssl kdf -keylen 32 -kdfopt digest:SHA1 -kdfopt "pass:$ap" -kdfopt salt:PureOrange \
 	-kdfopt iter:4096 PBKDF2 | tr -d ':\n' | tr A-F a-f > $SEC/ap.psk
+# BLE recovery key (ADR 0023): same passphrase, own salt, slow KDF (the request is offline-guessable)
+openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "pass:$ap" -kdfopt "salt:PureOrange BLE recovery" \
+	-kdfopt iter:600000 PBKDF2 | tr -d ':\n' | tr A-F a-f > $SEC/ble.key
 # optional: Tailscale auth key (rootfs/ts runs only if it is non-empty)
 sed -n 's/^TS_AUTHKEY=//p' $SEC/env | base64 -d > $SEC/ts.key
 get SSH_HOST_KEY > $SEC/host_key

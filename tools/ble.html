@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>PureOrange Wi-Fi recovery</title>
+<!-- BLE recovery client (ADR 0023). Web Bluetooth: Chrome on macOS/Android/Windows, Bluefy on
+     iOS. Open over https or http://localhost. Nothing leaves this page except the encrypted request. -->
+<style>body{font:16px system-ui;max-width:24em;margin:2em auto;padding:0 1em}input,button{display:block;width:100%;margin:.4em 0 1em;font:inherit;padding:.4em}</style>
+<h1>PureOrange Wi-Fi recovery</h1>
+<p>The board advertises over Bluetooth only while it is offline (about a minute after it loses Wi-Fi).</p>
+<form id=f>
+<label>Recovery passphrase<input id=rec type=password required></label>
+<label>Wi-Fi name (SSID)<input id=ssid required maxlength=32></label>
+<label>Wi-Fi password<input id=psk type=password required minlength=8 maxlength=63></label>
+<button>Send over Bluetooth</button>
+</form>
+<p id=out role=status></p>
+<script>
+const SVC = "0a7e0001-5e1f-4b8e-9c3a-2f6d8b1e7c40", NONCE = SVC.replace("0001", "0002"), REQ = SVC.replace("0001", "0003");
+const enc = new TextEncoder(), say = t => out.textContent = t;
+f.onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const s = enc.encode(ssid.value), p = enc.encode(psk.value);
+    if (s.length > 32) throw "SSID longer than 32 bytes";
+    const dev = await navigator.bluetooth.requestDevice({filters: [{services: [SVC]}]});
+    say("Deriving key…");
+    const base = await crypto.subtle.importKey("raw", enc.encode(rec.value), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", iterations: 600000,
+      salt: enc.encode("PureOrange BLE recovery")}, base, {name: "AES-GCM", length: 256}, false, ["encrypt"]);
+    say("Connecting…");
+    const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
+    const nonce = await (await svc.getCharacteristic(NONCE)).readValue();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const pt = new Uint8Array([s.length, ...s, ...p]);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv, additionalData: nonce}, key, pt));
+    await (await svc.getCharacteristic(REQ)).writeValueWithResponse(new Uint8Array([...iv, ...ct]));
+    dev.gatt.disconnect();
+    say("Accepted. The board now joins “" + ssid.value + "”.");
+  } catch (x) { say("Failed: " + (x.message || x) + " (a wrong recovery passphrase is rejected)"); }
+};
+</script>

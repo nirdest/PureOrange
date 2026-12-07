@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Tue, 18 Mar 2025 02:29:27 +0000
+Subject: [PATCH] riscv: dts: orangepi-rv2: describe the AP6256 Bluetooth for
+ hci_bcm
+
+The vendor image attaches the controller from userspace (brcm_patchram_plus
+on ttyS2) and powers it through an out-of-tree ky,bt-pwrseq. Describe it as
+a serdev child of uart2 so the upstream hci_bcm driver powers it (BT_REG_ON,
+GPIO 63), loads brcm/BCM4345C5.hcd and switches to 1.5 Mbaud by itself.
+---
+ arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+index 44eae9986b..c35bd7b52c 100644
+--- a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
++++ b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+@@ -1219,3 +1219,13 @@ &sdhci0 {
+ &sdhci2 {
+ 	status = "disabled";
+ };
++
++/* onboard AP6256 Bluetooth on uart2 (ttyS2), upstream hci_bcm instead of brcm_patchram_plus:
++ * BT_REG_ON is GPIO 63; stock runs the link at 1.5 Mbaud with RTS/CTS */
++&uart2 {
++	bluetooth {
++		compatible = "brcm,bcm4345c5";
++		shutdown-gpios = <&gpio 63 GPIO_ACTIVE_HIGH>;
++		max-speed = <1500000>;
++	};
++};

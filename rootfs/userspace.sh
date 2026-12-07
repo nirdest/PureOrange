@@ -88,4 +88,10 @@ if [ ! -x $RV/tailscaled ]; then
 	cd - >/dev/null
 fi
 
+# blerecover (BLE Wi-Fi recovery, ADR 0023): ours, rebuilt every time (GOCACHE makes it cheap);
+# x/sys comes from the Tailscale module cache, pinned by go.sum
+(cd /src/rootfs/blerecover && PATH=/opt/go/bin:$PATH GOMODCACHE=/opt/gomod GOCACHE=/work/gocache \
+	GOTOOLCHAIN=local GOFLAGS=-mod=readonly GOPROXY=off GOOS=linux GOARCH=riscv64 CGO_ENABLED=0 \
+	go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o $RV/blerecover .)
+
 echo "$key" > $RV/.key

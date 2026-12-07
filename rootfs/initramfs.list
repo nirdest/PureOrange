@@ -17,6 +17,7 @@ dir /www-ap/cgi-bin 0755 0 0
 file /www-ap/index.html ${PO_SRC}/rootfs/www-ap/index.html 0644 0 0
 file /www-ap/cgi-bin/wifi ${PO_SRC}/rootfs/wifi-cgi 0755 0 0
 file /bin/wifi ${PO_SRC}/rootfs/wifi 0755 0 0
+file /bin/blerecover /work/rv/blerecover 0755 0 0
 dir /run 0755 0 0
 dir /lib 0755 0 0
 dir /lib/firmware 0755 0 0
@@ -24,6 +25,8 @@ dir /lib/firmware 0755 0 0
 dir /lib/firmware/brcm 0755 0 0
 file /lib/firmware/brcm/brcmfmac43456-sdio.bin /opt/rv/brcm/brcmfmac43456-sdio.bin 0644 0 0
 file /lib/firmware/brcm/brcmfmac43456-sdio.txt /opt/rv/brcm/brcmfmac43456-sdio.txt 0644 0 0
+# Bluetooth patch RAM (the file stock loads with brcm_patchram_plus), pinned by sha256
+file /lib/firmware/brcm/BCM4345C5.hcd /opt/rv/brcm/BCM4345C5.hcd 0644 0 0
 dir /etc 0755 0 0
 file /etc/udhcpd.conf ${PO_SRC}/rootfs/udhcpd.conf 0644 0 0
 file /etc/passwd ${PO_SRC}/rootfs/passwd 0644 0 0

@@ -16,12 +16,15 @@ RUN rm -f /etc/apt/sources.list.d/* \
  && mkdir -p /opt/rv/brcm && cd /opt/rv/brcm \
  && curl -fsSLo brcmfmac43456-sdio.bin $FW/brcm/brcmfmac43456-sdio.bin \
  && curl -fsSLo brcmfmac43456-sdio.txt $FW/nvram_ap6256.txt-orangepirv2 \
+ && curl -fsSLo BCM4345C5.hcd $FW/BCM4345C5.hcd \
  && printf '%s  %s\n' 7978727a783db09f44de2e87b3348adf0fa0b1c6f85ee093545f94f0e57f180f brcmfmac43456-sdio.bin \
-      79f296e0da04fe4a038b735a4ff53e83539340e9a99e878407114c52bf81bda9 brcmfmac43456-sdio.txt | sha256sum -c \
+      79f296e0da04fe4a038b735a4ff53e83539340e9a99e878407114c52bf81bda9 brcmfmac43456-sdio.txt \
+      e7afc52ca4c87cc38d4afe4a9923a3a87d82b973bda1edaa950dce5c6073f211 BCM4345C5.hcd | sha256sum -c \
  && mkdir -p /opt/src && cd /opt/src && apt-get source --download-only wpa dropbear busybox \
  && rm -rf /var/lib/apt/lists/* /tmp/*
 # Tailscale (P3 first layer): Go toolchain and the source with its modules, pinned by sha256,
-# tag commit and go.sum. Built offline in rootfs/userspace.sh; Go cross builds are byte-stable
+# tag commit and go.sum; only the modules the build needs (go list -deps; all of go.mod is
+# ~1.5 GB). Built offline in rootfs/userspace.sh; Go cross builds are byte-stable
 # across host architectures (-trimpath, same toolchain version).
 RUN A=$(dpkg --print-architecture) \
  && case $A in amd64) S=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840;; \
@@ -30,4 +33,8 @@ RUN A=$(dpkg --print-architecture) \
  && echo "$S  /tmp/go.tgz" | sha256sum -c && tar -xzf /tmp/go.tgz -C /opt && rm /tmp/go.tgz \
  && git clone -q --depth 1 -b v1.106.4 https://github.com/tailscale/tailscale /opt/ts \
  && test "$(git -C /opt/ts rev-parse HEAD)" = 495fc46e0376ace00c2c941cafd9d43a7be01e73 \
- && cd /opt/ts && GOMODCACHE=/opt/gomod GOTOOLCHAIN=local /opt/go/bin/go mod download
+ && cd /opt/ts && export PATH=/opt/go/bin:$PATH GOMODCACHE=/opt/gomod GOTOOLCHAIN=local GOFLAGS=-mod=mod \
+ && go list -deps ./cmd/mkversion ./cmd/featuretags >/dev/null \
+ && T=$(go run ./cmd/featuretags --extra-small | tr , '\n' | grep -vx ts_omit_bakedroots | paste -sd,),ts_include_cli \
+ && GOOS=linux GOARCH=riscv64 CGO_ENABLED=0 go list -deps -tags "$T" ./cmd/tailscaled >/dev/null \
+ && rm -rf /root/.cache

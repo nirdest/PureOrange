@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Tue, 18 Mar 2025 02:29:27 +0000
+Subject: [PATCH] watchdog: x1: keep an active watchdog running through
+ shutdown
+
+spa_wdt_shutdown() stops the watchdog in device_shutdown(). When a later
+step of the reboot hangs (a device shutdown or the PMIC restart), nothing
+resets the board any more. Seen on PureOrange: an automatic reboot -f with
+the userspace feeder frozen left the board hung for over 40 minutes.
+
+Cancel the in-kernel feed timer as before, but leave an active watchdog
+enabled, so a hung reboot ends in a watchdog reset.
+---
+ drivers/watchdog/x1_wdt.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/watchdog/x1_wdt.c b/drivers/watchdog/x1_wdt.c
+index c4f8df3762..cad2c20b49 100644
+--- a/drivers/watchdog/x1_wdt.c
++++ b/drivers/watchdog/x1_wdt.c
+@@ -749,6 +749,13 @@ static void spa_wdt_shutdown(struct platform_device *pdev)
+ 	if (info->ctrl)
+ 		hrtimer_cancel(&info->feed_timer);
+ 
++	/*
++	 * Keep an active watchdog running: device_shutdown() and the PMIC restart that follows
++	 * can hang, and a stopped watchdog then leaves the board hung for good. Nothing feeds
++	 * it from here on, so a hung reboot ends in a watchdog reset.
++	 */
++	if (watchdog_active(&info->wdt_dev))
++		return;
+ 	spa_wdt_stop(&info->wdt_dev);
+ 
+ 	/* no need to disable clk if enable restart_handler */

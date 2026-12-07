@@ -4,7 +4,8 @@
 # Google). State lives in RAM: with an ephemeral auth key, each boot is a fresh node.
 log() { read up _ < /proc/uptime; echo "PO-$1 uptime=${up}s" > /dev/kmsg; }
 until ip route | grep -q ^default; do sleep 1; done
-until timeout 15 ntpd -n -q -p 162.159.200.1 -p 216.239.35.0; do sleep 2; done
+# quiet: while offline every try prints "send failed" and the shell reports the timeout
+until (timeout 15 ntpd -n -q -p 162.159.200.1 -p 216.239.35.0) >/dev/null 2>&1; do sleep 2; done
 log "TIME $(date -u +%FT%TZ)"
 S=/run/tailscaled.sock
 [ -s /etc/ts.key ] || { log "TS no auth key (tools/po secrets-set TS_AUTHKEY)"; exit 0; }
