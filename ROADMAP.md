@@ -25,7 +25,8 @@ Current = v0.5.0, measured. G1 = the target for this roadmap. Limit = the estima
 | 1 | Power-on → IP | ≈ 14 s (3 s of it autoboot) | ≤ 5 s | ≈ 3.5 s (DDR training 0.85, boot 0.3, kernel 0.3, Wi-Fi + DHCP ≈ 2) |
 | 2 | Power-on → reachable on the tailnet | — | ≤ 8 s | |
 | 3 | Base image: bootloader + kernel + initramfs, compressed | 8.5 MB FIT | ≤ 3 MB | ≈ 1.5 MB |
-| 4 | Whole SD image, all six applications | — | ≤ 700 MB | ≈ 400 MB |
+| 4 | SD image (base + Tailscale layer); other layers live on NVMe, pulled per the manifest | 8.5 MB, base only | ≤ 32 MB | ≈ 20 MB |
+| 4b | All six applications as compressed (zstd) erofs layers | — | ≤ 150 MB | ≤ 100 MB: Node and Python dominate |
 | 5 | Base RAM (MemTotal − MemAvailable) | 35 MB | ≤ 24 MB | ≈ 12 MB |
 | 6 | Idle RAM with Tailscale + Transmission | — | ≤ 120 MB | |
 | 7 | Peak RAM, all six applications | — | ≤ 1.5 GB, no OOM in 24 h | |
@@ -40,7 +41,7 @@ Current = v0.5.0, measured. G1 = the target for this roadmap. Limit = the estima
 | 16 | Boot chain | vendor U-Boot from the card, FIT sha256 only | own U-Boot on our card, signed FIT, rollback by bootcount | real root of trust needs eFuse secure boot (irreversible: owner's call) |
 | 17 | Reproducibility | base byte-identical on arm64 and amd64 | whole SD image byte-identical; cold build ≤ 15 min; offline from a source mirror | independent toolchain (diverse double-compiling) |
 | 18 | Observability overhead | metrics CGI, kmsg | < 1 % CPU, < 5 MB RAM; `perf` sampling on demand | |
-| 19 | Energy | not measured | baseline in W; −30 % awake idle vs stock; −90 % average in scheduled-sleep mode | |
+| 19 | Energy (no power meter: proxies) | 189 IRQ/s, 99 % idle, 1.19 GHz average clock | −50 % wakeups/s; deep idle residency and suspend measured from `/proc` and `/sys`; clocks/PHYs/blocks off verified by register or sysfs state | watts only if a meter appears |
 | 20 | Idle temperature | 40.7–40.9 °C | < 40 °C at a stated ambient | |
 
 ## Phases
@@ -86,14 +87,16 @@ The board boots from our card with no laptop and no UART.
 - **Memory:** zram, plus a measured RSS budget for each layer.
 - **Gate:** targets 4, 6, 7 and 15; all six applications pass a 24-hour workload with no OOM.
 
-### P5: Recovery without physical access
-1. **Fallback network.** A phone or Mac hotspot is pre-provisioned. The board joins it, reaches the tailnet, and is re-provisioned over SSH. This adds no new code and keeps WPA2/3 crypto.
-2. **Bluetooth PAN tethering** from a pre-paired phone gives an IP, then the tailnet. Bonding keys live in the secrets bundle.
-3. **Optional BLE provisioning.** Only if 1 and 2 leave a real gap. It needs its own authenticated, encrypted protocol: Improv sends credentials in cleartext.
+### P5: Recovery without physical access (owner's choice: own access point + web page)
+1. **Recovery access point.** If the board has no uplink for 60 s, the onboard radio (AP6256: AP and station at the same time; the MT7601U dongles cannot do AP) opens a WPA2 access point.
+   - The AP's PSK comes from the secrets bundle.
+   - busybox `httpd` serves one page on that interface only. It takes an SSID and password, validates them, writes them to `/mnt/pureorange` and rejoins the uplink. Its DHCP comes from busybox `udhcpd`.
+   - No new daemon, and no open AP: WPA2 is the authentication.
+2. **Optional second paths:** a pre-provisioned phone hotspot as fallback SSID; Bluetooth PAN.
 - **Gate:** target 12, over scripted scenarios: password changed, AP gone, AP channel moved.
 
 ### P6: Energy
-- **Baseline first.** An external USB-C meter, stock vs PureOrange, before any change.
+- **No power meter** (owner, 2026-12-07). Measure proxies instead: wakeups and IRQ/s, idle residency, clock frequencies, temperature, and the state of each block as read back from registers or sysfs.
 - **Levers, each one an A/B:**
   - unused blocks off: the two GbE PHYs without a cable, HDMI/DPU, USB ports;
   - DDR frequency levels;
@@ -125,8 +128,8 @@ The board boots from our card with no laptop and no UART.
 | NixOS as base | No riscv64 binary cache: builds take hours. Its ideas (pinned closures, generations) are taken anyway |
 | Improv Wi-Fi as is | Credentials in cleartext over BLE |
 
-## Owner decisions needed
-1. **Our own SD card with our own bootloader** (P1). The stock card stays untouched; AGENTS rule 2 needs a line for the new card.
-2. **NVMe for application data** (P4). It holds other projects today.
-3. **Bench hardware:** an external USB-C power meter (P6) and a USB-controlled power relay for automated power-cut tests (P3, P7), about 30 $.
-4. **Primary recovery path** (P5). Recommended: a pre-provisioned hotspot, with Bluetooth PAN second.
+## Owner decisions (2026-12-07)
+1. **Own SD card:** coming later. Until then, all work stays on the stock card through `/boot/po` slots, and P1 waits.
+2. **NVMe:** allowed, only under `/mnt/pureorange/`.
+3. **No power meter:** P6 uses proxies. A USB power relay for automated power-cut tests is still open.
+4. **Recovery:** own access point with a web page for SSID and password (P5).
