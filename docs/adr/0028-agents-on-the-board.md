@@ -24,6 +24,16 @@
 - **`hermes -z … --provider openrouter` with a dummy key:** reaches OpenRouter and reports HTTP 401. Peak RSS 345 MB (CLI plus gateway).
 - **A real answer needs the owner's keys,** through `tools/po secrets-set`: `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`, and a Hermes provider key.
 
+## Measured on the board, all four together (2026-12-08, `tests/apps.sh b`)
+- **Startup:** `claude --version` 5.4 s, `hermes --version` 12.1 s, `codex --version` 0.1 s.
+- **Request path with dummy keys:**
+  - Claude Code: "Invalid API key"
+  - Hermes via OpenRouter: 401
+  - Codex: "401 Unauthorized: Incorrect API key"
+  - Transmission RPC: 409
+- **Codex peak RSS:** 121 MB.
+- **Apps region:** 576 MB of 1 GiB used.
+
 ## Limits and next
 - **Not yet reproducible bytes:** the trees are built from pinned inputs but not checked by sha256 in CI. Hermes is staged on the host with uv.
 - **Claude Code is pinned to 2.1.112.** Newer versions need a riscv64 build of their native binary, or the JS extracted from it.

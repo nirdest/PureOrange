@@ -18,6 +18,8 @@ curl -fsSL -o $W/cc.tgz https://registry.npmjs.org/@anthropic-ai/claude-code/-/c
 mkdir -p $W/root/opt/claude-code && tar -xzf $W/cc.tgz -C $W/root/opt/claude-code --strip-components=1
 rm -rf $W/root/usr/share/doc $W/root/usr/share/man $W/root/usr/share/lintian $W/root/opt/claude-code/vendor/ripgrep
 ln -s usr/lib $W/root/lib; ln -s usr/bin $W/root/bin   # usrmerge links (base-files makes them)
+# CA store: the image's own (ca-certificates, same SNAPSHOT); Codex and OpenSSL users need it
+mkdir -p $W/root/etc/ssl/certs && cp /etc/ssl/certs/ca-certificates.crt $W/root/etc/ssl/certs/
 mkdir -p $W/root/tmp $W/root/proc $W/root/dev $W/root/etc $W/root/root
 find $W/root -exec touch -h -d @$EPOCH {} +
 mkdir -p /src/out/apps
