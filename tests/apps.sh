@@ -23,6 +23,8 @@ cd /apps/rt
 echo "sandbox: $(app /bin/sh -c 'echo $(id -u) $(ls /dev) $(touch /etc/x 2>/dev/null || echo ro)' < /dev/null)"
 up() { cut -d" " -f1 /proc/uptime; }
 run() { s=$(up); out=$(timeout 300 app "$@" < /dev/null 2>&1 | head -1); echo "$out | $(echo "$(up) - $s" | awk '{printf "%.1f", $1 - $3}') s"; }
+gw=$(ip route | awk '/^default/ {print $3; exit}')
+echo "lan: $(app /usr/bin/node -e "fetch('http://$gw/').then(() => console.log('open'), e => console.log('blocked', (e.cause || {}).code))" < /dev/null)"
 echo "df: $(df -k /apps | tail -1)"
 echo "claude: $(run /usr/bin/node /opt/claude-code/cli.js --version)"
 echo "hermes: $(run /opt/python/bin/python3 /opt/hermes-site/bin/hermes --version)"
@@ -52,7 +54,7 @@ sleep 10; echo "transmission rpc: $(wget -S -O /dev/null http://127.0.0.1:9091/t
 killall transmission-daemon; free | sed -n 2p
 EOF
 rc=0
-for k in "sandbox: 1000 fd full null ptmx pts random tty urandom zero ro" "claude: 2." "hermes: Hermes Agent" "transmission rpc: HTTP/1.1 409" "claude api: ." "loop claude: tool-ran PO-LOOP-OK" "loop hermes: tool-ran PO-LOOP-OK" "loop codex: tool-ran PO-LOOP-OK" "hermes api: ." "codex api: ."; do
+for k in "sandbox: 1000 fd full null ptmx pts random tty urandom zero ro" "lan: blocked" "claude: 2." "hermes: Hermes Agent" "transmission rpc: HTTP/1.1 409" "claude api: ." "loop claude: tool-ran PO-LOOP-OK" "loop hermes: tool-ran PO-LOOP-OK" "loop codex: tool-ran PO-LOOP-OK" "hermes api: ." "codex api: ."; do
 	grep -q "$k" $T/r || { echo "FAIL: no '$k'"; rc=1; }
 done
 P "killall sleep" || true   # end PO_FINAL's sleep: sync, unmount, reboot now

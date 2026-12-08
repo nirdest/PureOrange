@@ -15,6 +15,13 @@ if ! grep -q " $R/dev " /proc/mounts; then
 	mknod -m 666 dev/random c 1 8; mknod -m 666 dev/urandom c 1 9; mknod -m 666 dev/tty c 5 0
 	mkdir dev/pts && mount -t devpts -o nosuid,noexec,newinstance,ptmxmode=666 devpts dev/pts
 	ln -s pts/ptmx dev/ptmx; ln -s /proc/self/fd dev/fd
+	# network (ADR 0031): uid 1000 reaches the internet, not the LAN, the tailnet or link-local
+	# (prohibit routes in its own table; locally generated packets, replies included)
+	ip rule add pref 100 uidrange 1000-1000 lookup 100
+	for n in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do ip route add prohibit $n table 100; done
+	# ...except DNS (port 53), wherever DHCP puts the resolver
+	ip rule add pref 99 uidrange 1000-1000 ipproto 17 dport 53 lookup main
+	ip rule add pref 99 uidrange 1000-1000 ipproto 6 dport 53 lookup main
 fi
 # provider keys from the secrets bundle (/etc/apps.env, root-only), then the caller's keys, tokens and
 # base URLs (they win); nothing else of the board's environment

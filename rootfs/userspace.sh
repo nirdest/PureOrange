@@ -62,6 +62,13 @@ if [ ! -x $RV/busybox ]; then
 		-e 's/set_loop(&d, argv\[0\], offset, 0, flags)/set_loop(\&d, argv[0], offset, opt_S ? xatoull(opt_S) : 0, flags)/' \
 		$S/bb/util-linux/losetup.c
 	[ $(grep -c opt_S $S/bb/util-linux/losetup.c) = 3 ] || { echo "losetup -S patch did not apply"; exit 1; }
+	# ip rule ... uidrange A-B, ipproto N, dport N (FRA_UID_RANGE, FRA_IP_PROTO, FRA_DPORT_RANGE;
+	# as numbers 20, 22, 24: the cross headers predate them): the app sandbox's network policy (ADR 0031)
+	R=$S/bb/networking/libiproute/iprule.c
+	sed -i -e 's/"type\\0""help\\0"$/"type\\0""help\\0""uidrange\\0""ipproto\\0""dport\\0"/' \
+		-e 's/ARG_type, ARG_help,$/ARG_type, ARG_help, ARG_uidrange, ARG_ipproto, ARG_dport,/' \
+		-e 's/^\t\t} else if (key == ARG_nat ||$/\t\t} else if (key == ARG_uidrange) {\n\t\t\tstruct { uint32_t start, end; } u;\n\t\t\tNEXT_ARG();\n\t\t\tif (sscanf(*argv, "%u-%u", \&u.start, \&u.end) != 2)\n\t\t\t\tinvarg_1_to_2(*argv, "uidrange");\n\t\t\taddattr_l(\&req.n, sizeof(req), 20, \&u, sizeof(u));\n\t\t} else if (key == ARG_ipproto) {\n\t\t\tuint8_t pr;\n\t\t\tNEXT_ARG();\n\t\t\tpr = get_u32(*argv, "ipproto");\n\t\t\taddattr_l(\&req.n, sizeof(req), 22, \&pr, 1);\n\t\t} else if (key == ARG_dport) {\n\t\t\tstruct { uint16_t start, end; } p;\n\t\t\tNEXT_ARG();\n\t\t\tp.start = p.end = get_u32(*argv, "dport");\n\t\t\taddattr_l(\&req.n, sizeof(req), 24, \&p, sizeof(p));\n&/' $R
+	[ $(grep -cE 'uidrange|ipproto|dport' $R) = 8 ] || { echo "ip rule uidrange/ipproto/dport patch did not apply"; exit 1; }
 	# protocol test on the build host first (rootfs/blerecover/test.c)
 	gcc -O1 -I$W -I$W/utils -DCONFIG_NO_STDOUT_DEBUG -o $S/bletest /src/rootfs/blerecover/test.c \
 		$W/crypto/aes-gcm.c $W/crypto/aes-internal.c $W/crypto/aes-internal-enc.c && $S/bletest
@@ -90,7 +97,7 @@ if [ ! -x $RV/busybox ]; then
 		ECHO PRINTF TEST TEST1 FIND FEATURE_FIND_TYPE FEATURE_FIND_NOT FEATURE_FIND_EXEC FEATURE_FIND_MAXDEPTH \
 		XARGS GREP EGREP AWK SED VI LESS HEXDUMP \
 		PS FREE KILL KILLALL PIDOF TOP DMESG MOUNT FEATURE_MOUNT_FLAGS UMOUNT LOSETUP CHROOT CHPST MKNOD TAR FEATURE_TAR_CREATE FEATURE_TAR_LONG_OPTIONS HALT POWEROFF REBOOT WATCHDOG \
-		IP FEATURE_IP_ADDRESS FEATURE_IP_LINK FEATURE_IP_ROUTE HTTPD FEATURE_HTTPD_CGI \
+		IP FEATURE_IP_ADDRESS FEATURE_IP_LINK FEATURE_IP_ROUTE FEATURE_IP_RULE HTTPD FEATURE_HTTPD_CGI \
 		FEATURE_HTTPD_SETUID FEATURE_HTTPD_BASIC_AUTH UDHCPC UDHCPD WGET NC PING NETSTAT NTPD BLERECOVER; do echo "CONFIG_$c=y"; done > $S/bb.frag
 	# busybox's allnoconfig ignores KCONFIG_ALLCONFIG: turn the list on, take defaults for the
 	# options that appear, then turn off every option not listed ("select" restores what's needed)
