@@ -87,3 +87,4 @@
 {"date": "2026-12-08", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.51, "net_s_max": 7.55}
 {"date": "2026-12-08", "label": "apps-net-policy", "pass": true, "log": "results/uart/20261208-222959-apps.log", "lan_from_sandbox": "EACCES", "loops": 3}
 {"date": "2026-12-08", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.51, "net_s_max": 7.56}
+{"date": "2026-12-09", "label": "apps-hermes-reproducible", "pass": true, "log": "results/uart/20261209-014509-apps.log", "hermes_tar_sha256": "243ea360a5146123916b7f02e9b08406c533678689cb28f99951aeacb5cf5f28", "ci_amd64_match": true}
