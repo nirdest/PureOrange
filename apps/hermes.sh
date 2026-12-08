@@ -27,8 +27,10 @@ S=$W/stage/opt/hermes-site
 uv pip install -q --python-platform riscv64-unknown-linux --python-version 3.14 --only-binary :all: --no-deps --target $S -r $W/req-ok.txt
 (cd $W/src && HERMES_NIX_BUILD=1 uv build -q --wheel -o $W/wheel .)   # the build refuses plain installs otherwise
 uv pip install -q --python-platform riscv64-unknown-linux --python-version 3.14 --no-deps --target $S $W/wheel/*.whl
-# uv stamps its install time into the local wheel's metadata: the only byte that differs between builds
-D=$S/hermes_agent-0.0.0.dist-info; rm $D/uv_cache.json; grep -v '/uv_cache.json,' $D/RECORD > $D/R && mv $D/R $D/RECORD
+# the local wheel's metadata names the install time (uv_cache.json) and the build host's path
+# (direct_url.json): drop both
+D=$S/hermes_agent-0.0.0.dist-info; rm $D/uv_cache.json $D/direct_url.json
+grep -vE '/(uv_cache|direct_url).json,' $D/RECORD > $D/R && mv $D/R $D/RECORD
 mkdir -p $W/xw && cp apps/pycross.sh $W/xw/build.sh
 ${DOCKER:-podman} run --rm -v "$W:/s" ${IMG:-localhost/pureorange-build} sh /s/xw/build.sh psutil==7.2.2 httptools==0.8.0 >/dev/null
 for w in $W/xw/out/*.whl; do unzip -qo $w -d $S; done
