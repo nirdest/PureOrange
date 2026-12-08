@@ -1,32 +1,50 @@
 #!/bin/sh
-# app CMD...: run CMD from the app runtime /apps/rt (ADR 0030). The board's /dev is never
-# visible there: the chroot gets its own /dev with only the character devices programs need,
-# and CMD runs as uid 1000, which owns nothing but /home/po and /tmp in the tree. A root-owned
-# tree, /apps mounted nosuid,nodev, and no root inside the chroot: the agents' shell tools
-# cannot reach the SD card, the boot files, SPI-NOR or the NVMe.
+# app CMD...: run CMD (podman, usually) from the container host tree /apps/rt as uid 1000
+# (ADR 0030, 0032). The board's /dev is never visible there: the chroot gets its own /dev with
+# only the character devices programs need (plus /dev/net/tun for pasta). uid 1000 owns nothing
+# but /home/po and /tmp in a root-owned tree on /apps (nosuid,nodev); only newuidmap/newgidmap
+# are setuid, through their own bind mounts. Rootless containers map their ids into
+# 100000-165535 and can never hold a block device: the SD card, the boot files, SPI-NOR and the
+# NVMe stay out of reach whatever flags a container is started with.
 R=/apps/rt
-[ -x $R/usr/bin/env ] || { echo "app: no runtime in $R" >&2; exit 1; }
+[ -x $R/usr/bin/podman ] || { echo "app: no runtime in $R" >&2; exit 1; }
 if ! grep -q " $R/dev " /proc/mounts; then
-	cd $R && mkdir -p proc dev tmp home/po etc || exit 1
-	chmod 1777 tmp; chown 1000:1000 home/po; cp /etc/resolv.conf etc/
+	# a mount point of its own, so the OCI runtime can pivot_root inside it
+	mount --bind $R $R && cd $R && mkdir -p proc dev sys run tmp var/tmp home/po etc || exit 1
+	chmod 1777 tmp var/tmp; chown 1000:1000 home/po; cp /etc/resolv.conf etc/
+	for f in newuidmap newgidmap; do mount --bind usr/bin/$f usr/bin/$f && mount -o remount,bind,suid usr/bin/$f; done
 	mount -t proc -o nosuid,nodev,noexec proc proc
+	mount -t sysfs -o nosuid,nodev,noexec sys sys
 	mount -t tmpfs -o nosuid,noexec,mode=755,size=64k dev dev
 	mknod -m 666 dev/null c 1 3; mknod -m 666 dev/zero c 1 5; mknod -m 666 dev/full c 1 7
 	mknod -m 666 dev/random c 1 8; mknod -m 666 dev/urandom c 1 9; mknod -m 666 dev/tty c 5 0
+	mkdir dev/net && mknod -m 666 dev/net/tun c 10 200
 	mkdir dev/pts && mount -t devpts -o nosuid,noexec,newinstance,ptmxmode=666 devpts dev/pts
+	mkdir dev/shm && mount -t tmpfs -o nosuid,nodev,mode=1777,size=64m shm dev/shm   # podman's lock table
 	ln -s pts/ptmx dev/ptmx; ln -s /proc/self/fd dev/fd
-	# network (ADR 0031): uid 1000 reaches the internet, not the LAN, the tailnet or link-local
-	# (prohibit routes in its own table; locally generated packets, replies included)
+	mount -t tmpfs -o nosuid,nodev,mode=755,size=16m run run && mkdir -m 755 run/user && mkdir -m 700 run/user/1000 && chown 1000:1000 run/user/1000
+	cp /bin/busybox run/busybox   # static: drops privileges after the chroot, when the board's / is gone
+	# cgroup v2: the controllers for /po, a subtree uid 1000 owns (podman's containers go below it)
+	mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 sys/fs/cgroup
+	echo "+memory +pids +cpu" > sys/fs/cgroup/cgroup.subtree_control
+	mkdir -p sys/fs/cgroup/po/podman && echo "+memory +pids +cpu" > sys/fs/cgroup/po/cgroup.subtree_control
+	chown -R 1000:1000 sys/fs/cgroup/po
+	# foreign-arch images: qemu-user from the tree, opened now (F), so images need no copy of it
+	mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null
+	printf '%s' ':qemu-x86_64:M::\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x3e\x00:\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:'$R'/usr/bin/qemu-x86_64:F' > /proc/sys/fs/binfmt_misc/register
+	printf '%s' ':qemu-aarch64:M::\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xb7\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:'$R'/usr/bin/qemu-aarch64:F' > /proc/sys/fs/binfmt_misc/register
+	# network (ADR 0031): uid 1000 (and pasta, so every container) reaches the internet, not the
+	# LAN, the tailnet or link-local (prohibit routes in its own table; replies included)
 	ip rule add pref 100 uidrange 1000-1000 lookup 100
 	for n in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do ip route add prohibit $n table 100; done
 	# ...except DNS (port 53), wherever DHCP puts the resolver
 	ip rule add pref 99 uidrange 1000-1000 ipproto 17 dport 53 lookup main
 	ip rule add pref 99 uidrange 1000-1000 ipproto 6 dport 53 lookup main
 fi
-# provider keys from the secrets bundle (/etc/apps.env, root-only), then the caller's keys, tokens and
-# base URLs (they win); nothing else of the board's environment
-IFS='
-'
-exec env -i PATH=/usr/bin:/bin HOME=/home/po TERM=${TERM:-dumb} LANG=C.UTF-8 \
-	NODE_OPTIONS=--use-bundled-ca PYTHONPATH=/opt/hermes-site \
-	$(cat /etc/apps.env 2>/dev/null) $(env | grep -E '^[A-Z0-9_]+_(API_KEY|TOKEN|BASE_URL)=') chpst -u 1000:1000 -/ $R "$@"
+# CMD starts in the delegated cgroup, in a mount namespace whose / IS the tree (moved there, then
+# chroot: the kernel refuses user namespaces to a process whose root is not its namespace's
+# root, and pivot_root refuses an initramfs); nothing of the board's environment passes in
+echo $$ > $R/sys/fs/cgroup/po/podman/cgroup.procs
+exec env -i PATH=/usr/bin:/usr/sbin HOME=/home/po USER=po XDG_RUNTIME_DIR=/run/user/1000 TERM=${TERM:-dumb} LANG=C.UTF-8 \
+	/bin/unshare -m /bin/busybox sh -c '/bin/busybox mount --make-rprivate / && cd "$0" && /bin/busybox mount --move . / &&
+	exec /bin/busybox chroot . /run/busybox sh -c "/run/busybox mount --make-rshared / && exec /run/busybox chpst -u 1000:1000 \"\$@\"" x "$@"' $R "$@"

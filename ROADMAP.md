@@ -9,7 +9,7 @@ PureOrange stays a Linux system: the requirements below rule out anything else t
 - updates and recovery that never need a human at the board.
 
 ## Non-negotiable requirements
-- **Linux applications run unmodified.** That covers Tailscale, Transmission, Claude Code, Codex CLI, Hermes Agent and Podman, with all their dependencies.
+- **Linux applications run unmodified.** That covers Tailscale natively and everything else in rootless Podman containers, native riscv64 or emulated amd64/arm64 (ADR 0032).
 - **Hardware:** Ethernet, Wi-Fi, Bluetooth, USB, SD, NVMe.
 - **Recovery without physical access.** If Wi-Fi is lost, a phone or MacBook can bring the board back online and hand it a new SSID and password.
 - **Declarative, immutable, reproducible.** A minimal base; applications added declaratively, only when needed. GitOps, deterministic builds, secret management, atomic updates and rollback.
@@ -82,16 +82,11 @@ The board boots from our card with no laptop and no UART.
 
 ### P4: Applications
 - **Podman, rootless.** Kernel set: namespaces, cgroup v2, overlayfs, seccomp, nftables or pasta.
-- **Transmission, Codex CLI, Claude Code, Hermes Agent.** Codex is built from source for riscv64. Claude Code runs via npm on Node with a system `ripgrep`.
+- **Agents and Transmission run in containers the owner manages** (owner's decision, 2026-12-09); the board provides the container host.
 - **Sandboxing.** Every application runs as its own user in its own namespaces, with cgroup limits. Its secrets come only from its own tmpfs. AI agents never see other layers' keys.
 - **Memory:** zram, plus a measured RSS budget for each layer.
 - **Gate:** targets 4, 6, 7 and 15; all six applications pass a 24-hour workload with no OOM.
-- **Status (2026-12-08):**
-  - Claude Code 2.1.112, Hermes Agent and Transmission start on the board from the SD runtime tree (ADR 0027–0029, `tests/apps.sh`).
-  - Transmission downloaded a 612 MB ISO and its sha256 checked out.
-  - Codex is being cross-built.
-  - Real agent answers wait for the owner's API keys.
-  - No sandboxing yet: the apps run as root in a chroot.
+- **Status (2026-12-09):** rootless podman + crun + pasta runs native and amd64/arm64 images from the SD apps region; `podman run` 0.7 s, 4.5 MB per idle container, LAN blocked, no block devices (ADR 0032, `tests/containers.sh`).
 
 ### P5: Recovery without physical access (owner's choice: own access point + web page)
 Status: the access point, page and fallback work on the board (v0.7.0, ADR 0019). BLE recovery (encrypted GATT request, web page and scripted client) passed its hardware test (ADR 0023). Still open: persisting credentials (needs P3 storage), a scan while the AP is up, and a scripted phone test.

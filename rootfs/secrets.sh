@@ -28,9 +28,6 @@ openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "pass:$ap" -kdfopt "salt:Pu
 	-kdfopt iter:600000 PBKDF2 | tr -d ':\n' | tr A-F a-f > $SEC/ble.key
 # optional: Tailscale auth key (rootfs/ts runs only if it is non-empty)
 sed -n 's/^TS_AUTHKEY=//p' $SEC/env | base64 -d > $SEC/ts.key
-# optional: the agents' provider keys, handed to them by /bin/app (ADR 0030); values are one line
-grep -E '^(ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|CODEX_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY)=' $SEC/env |
-	while IFS== read -r k v; do printf '%s=%s\n' "$k" "$(printf %s "$v" | base64 -d)"; done > $SEC/apps.env
 get SSH_HOST_KEY > $SEC/host_key
 get AUTHORIZED_KEYS > $SEC/authorized_keys
 touch -d @$KERNEL_EPOCH $SEC/*
