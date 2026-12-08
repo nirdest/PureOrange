@@ -1,6 +1,6 @@
 # 0026. Transmission as a FIT layer from Debian's riscv64 packages (experiment)
 
-- Status: proposed (built, not yet booted)
+- Status: accepted as an experiment (runs on the board, 2026-12-08)
 - Date: 2026-12-08
 
 ## Context
@@ -17,7 +17,12 @@
 - FIT grows from 8.5 to 18.4 MB. At about 15.6 MB/s from the SD card, U-Boot load time should grow by roughly 0.6 s. This is an estimate, not measured on the board.
 - Most of the size comes from libcurl and its dependencies (ldap, krb5, gnutls, rtmp, ssh2), not from Transmission.
 
+## Measured on the board (2026-12-08)
+- The kernel needed `SIGNALFD` (+495 B zstd): Transmission 4.1 takes its signals through `signalfd()`. Without it the daemon exits with "Couldn't initialize daemon: Function not implemented (38)".
+- `transmission-daemon -f -g /run/tr` starts, and RPC on 127.0.0.1:9091 answers 409 (`results/uart/20261208-115547-tr-gate.log`).
+- Used RAM grows from 20.4 to 26.4 MB with the daemon running.
+- U-Boot prompt to `Starting kernel` grows from 1.23 s to 2.48 s (+1.25 s, twice the estimate). The 18.4 MB FIT is read on every boot, even when the daemon is not used: the main reason for the smaller build below.
+
 ## Next
-- Boot gate on the board, then idle RAM and IRQ/s with the daemon running.
 - A smaller build: Transmission from source against libcurl with only HTTPS (a single TLS backend, no ldap/krb5/rtmp/ssh), static. Target: under 2 MB zstd.
 - Before the layer goes into every slot, check the free space on `/boot`.

@@ -1,6 +1,6 @@
 # 0024. The watchdog stays armed through shutdown
 
-- Status: accepted (hardware check pending)
+- Status: accepted (hardware-checked 2026-12-08)
 - Date: 2026-12-08
 
 ## Context
@@ -13,6 +13,11 @@
 - **No change for a normal reboot.** The PMIC restart wins long before the timeout.
 - **`tests/recovery-ap.sh`:** `nc` gets a 10 s timeout. The supervisor tore the AP down before httpd answered, and the hung `nc` kept the console shell blocked.
 
-## To check on hardware
+## Checked on hardware (2026-12-08)
+- Freezing the feeder (`killall -STOP watchdog`) resets the board in 13.4 s.
+- 10 of 10 boots that race `blerecover` against `killall -STOP watchdog; reboot -f` came back to stock.
+- The original hang did not reproduce, so the cause stays a hypothesis. The patch is still a strict improvement: a hang after `device_shutdown` now ends in a reset.
+
+## Still open
 - A soak of reboots with this patch.
 - If possible, a forced hang after `device_shutdown` (for example, a test-only hang in a late shutdown hook) that must end in a reset.

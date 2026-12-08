@@ -1,6 +1,6 @@
 # 0023. Wi-Fi recovery over Bluetooth LE (P5, second path)
 
-- Status: accepted (Go version hardware-tested; the busybox applet and the reboot fix, ADR 0024, still need their hardware gates)
+- Status: accepted (busybox applet hardware-tested 2026-12-08)
 - Date: 2026-12-08
 
 ## Context
@@ -38,7 +38,7 @@
 - **Size:**
   - Go version: 1.84 MB stripped, 0.72 MB in zstd; the base initrd grew from 1.62 to 2.33 MB.
   - Standalone static C (glibc): 528 KB, 281 KB in zstd, almost all of it libc and stdio.
-  - busybox applet: initrd 1.617 → 1.620 MB in zstd (+3.6 KB), 200× less than Go. The applet's hardware test is pending.
+  - busybox applet: initrd 1.617 → 1.620 MB in zstd (+3.6 KB), 200× less than Go. Hardware test passed (`results/uart/20261208-114816-recovery-ble.log`): request accepted at 86 s, new network at 88 s, radio off right after. Idle afterwards: 60 IRQ/s.
   - Kernel net change: BT (+~200 KB) minus the crypto self-tests (−186 KB).
 
 ## Limits (next steps)
