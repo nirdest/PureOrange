@@ -138,7 +138,14 @@ def main():
                 u.log.write(f"[metrics]\n{m}\n")
             except OSError as e:
                 t["metrics"] = f"error {e}"
-        u.send(os.environ.get("PO_FINAL", "reboot -f"))   # e.g. "killall -STOP watchdog"
+        final = os.environ.get("PO_FINAL", "reboot -f")   # e.g. "killall -STOP watchdog"
+        # over SSH when it works: a long line typed over UART can lose a byte and leave the shell
+        # waiting for a quote (recovery-ap, 2026-12-08). Detached, output on the console log.
+        if not (t.get("ssh") and subprocess.run(
+                ["ssh", "-o", "UserKnownHostsFile=board/known_hosts", "-o", "BatchMode=yes", f"root@{ip}",
+                 "cat > /tmp/final && (trap '' HUP; sh /tmp/final > /dev/console 2>&1 < /dev/null &)"],
+                input=final.encode()).returncode == 0):
+            u.send(final)
     t["back_spl"] = u.wait(b"U-Boot SPL", int(os.environ.get("PO_WAIT", 120)))   # PMIC reboot, else WDT; PO_WAIT: long PO_FINAL
     t["back_kernel"] = u.wait(b"Starting kernel", 60)
     ok = stock_back()
