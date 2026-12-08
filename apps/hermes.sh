@@ -17,7 +17,6 @@ curl -fsSL https://github.com/astral-sh/python-build-standalone/releases/downloa
 for f in $T:py.tgz $A:pyarm.tgz; do
 	echo "$(grep " ${f%%:*}\$" $W/SUMS | cut -d' ' -f1)  $W/${f#*:}" | shasum -a 256 -c - >/dev/null
 done
-tar -xzf $W/py.tgz -C $W/stage/opt
 git init -q $W/src && git -C $W/src fetch -q --depth 1 https://github.com/NousResearch/hermes-agent $REV && git -C $W/src checkout -q FETCH_HEAD
 (cd $W/src && uv pip compile -q --python-platform riscv64-unknown-linux --python-version 3.14 pyproject.toml -o $W/req.txt)   # cwd: its [tool.uv] settings apply
 # no riscv64 wheels on PyPI: psutil, httptools are cross-built; the rest (cffi, cryptography,
@@ -42,6 +41,12 @@ sed -i.orig 's/    elif machine in ("x86_64", "amd64", "x64"):/    elif machine 
 F=$S/hermes_platform/host/facts.py; sed -i.orig 's/^    "arm64": "arm64", "aarch64": "arm64",$/& "riscv64": "riscv64",/' $F && grep -q '"riscv64": "riscv64"' $F && rm $F.orig
 # deterministic archive (same rules as apps/rt.sh), written in the container: GNU tar
 ${DOCKER:-podman} run --rm -v "$W:/s" -v "$PWD:/src:ro" ${IMG:-localhost/pureorange-build} sh -c '
-	E=$(. /src/kernel/source.env; echo $KERNEL_EPOCH); find /s/stage -exec touch -h -d @$E {} +
-	tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@$E -C /s/stage -cf /s/hermes.tar opt'
+	set -e; E=$(. /src/kernel/source.env; echo $KERNEL_EPOCH)
+	# Python unpacked here: the host may be case-insensitive (macOS drops terminfo entries)
+	mkdir -p /t/opt && tar -xzf /s/py.tgz -C /t/opt && cp -a /s/stage/opt/hermes-site /t/opt/
+	# console scripts name the build host'"'"'s python: point them at the board'"'"'s, drop their RECORD hashes
+	sed -i "1s|^#!.*|#!/opt/python/bin/python3|" /t/opt/hermes-site/bin/*
+	for r in /t/opt/hermes-site/*.dist-info/RECORD; do grep -v "^\.\./\.\./bin/\|^bin/" $r > $r.n; mv $r.n $r; done
+	find /t -exec touch -h -d @$E {} +
+	tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@$E -C /t -cf /s/hermes.tar opt'
 mv $W/hermes.tar out/apps/hermes.tar; shasum -a 256 out/apps/hermes.tar
