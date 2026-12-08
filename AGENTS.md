@@ -40,6 +40,7 @@ tools/po boot X    # one-shot boot of the active slot, probes, back to stock; lo
 tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock
 tools/po apps-setup [MiB]  # once per board: the SD apps region (ADR 0027), an immutable file on stock
 tests/recovery-ap.sh [slot]  # hardware test of the recovery AP; run it for every userspace change
+tests/apps.sh [slot]       # app runtime gate (ADR 0028, 0029); INSTALL=1 copies out/apps/* into /apps/rt first
 tests/recovery-ble.sh [slot] # same over Bluetooth LE from the Mac (PYTHON = venv with bleak, cryptography)
 ```
 Reproducibility check: wipe `/work/build`, `/work/rv` and `/work/usrc` in the `po-work` volume, rebuild, and check that `out/SHA256SUMS` is unchanged.

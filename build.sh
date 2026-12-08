@@ -69,27 +69,9 @@ cp $O/.config config
 zstd -19 -T1 --zstd=wlog=20 -qf Image -o Image.zst   # window 1 MB < kernel_comp_size
 zstd -19 -T1 -qf initrd.cpio -o initrd.zst && truncate -s %512 initrd.zst
 $O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/tailscale.list | zstd -19 -T1 -q > tailscale.zst && truncate -s %512 tailscale.zst
-# Transmission layer (ADR 0026): the daemon and the shared libraries it needs (DT_NEEDED
-# closure) from Debian's riscv64 packages in /opt/tr, plus the dynamic loader
-need() { riscv64-linux-gnu-readelf -d "$1" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'; }
-{ echo "dir /usr 0755 0 0"; echo "dir /usr/bin 0755 0 0"; echo "dir /lib 0755 0 0"
-  echo "dir /lib/riscv64-linux-gnu 0755 0 0"
-  echo "file /usr/bin/transmission-daemon /opt/tr/usr/bin/transmission-daemon 0755 0 0"
-  todo=/opt/tr/usr/bin/transmission-daemon seen=
-  while [ -n "$todo" ]; do set -- $todo; f=$1; shift; todo="$*"
-	for l in $(need $f); do
-		case " $seen " in *" $l "*) continue;; esac; seen="$seen $l"
-		p=$(readlink -f $(find /opt/tr/usr/lib -name "$l" | head -1))
-		echo "file /lib/riscv64-linux-gnu/$l $p 0755 0 0"; todo="$todo $p"
-	done
-  done
-  echo "slink /lib/ld-linux-riscv64-lp64d.so.1 riscv64-linux-gnu/ld-linux-riscv64-lp64d.so.1 0777 0 0"
-} | sort -k2,2 -u > transmission.list
-find /opt/tr -type f -exec touch -h -d @$KERNEL_EPOCH {} +
-$O/usr/gen_init_cpio -t $KERNEL_EPOCH transmission.list | zstd -19 -T1 -q > transmission.zst && truncate -s %512 transmission.zst
 # one FIT per slot: kernel + initrd + dtb, each sha256-checked by bootm; SOURCE_DATE_EPOCH
 # pins its timestamp
 cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
 mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
-sha256sum Image initrd.cpio Image.zst initrd.zst tailscale.zst transmission.zst rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
+sha256sum Image initrd.cpio Image.zst initrd.zst tailscale.zst rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
 cat SHA256SUMS

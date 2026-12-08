@@ -9,8 +9,8 @@
 - **Hermes Agent:** needs Python 3.14 (Debian trixie has 3.13). python-build-standalone 20261201 ships CPython 3.14.10 for riscv64. Most dependencies have riscv64 or pure-Python wheels. Eight do not: cffi, cryptography, firecrawl-anydoc, httptools, pillow, pillow-heif, psutil, resvg-py.
 
 ## Decision
-- **One chroot tree in `/apps/claude`:**
-  - `apps/claude.sh` (container): the apt closure of `nodejs:riscv64` and `ripgrep:riscv64` from the image's `SNAPSHOT`, plus Claude Code 2.1.112 checked against its npm SRI hash. 140 MB.
+- **One chroot tree, `/apps/rt` (ADR 0029; first tried as `/apps/claude`):**
+  - `apps/rt.sh` (container): the apt closure of `nodejs:riscv64` and `ripgrep:riscv64` from the image's `SNAPSHOT`, plus Claude Code 2.1.112 checked against its npm SRI hash. 140 MB.
   - `apps/hermes.sh` (host, uv): CPython 3.14.10, Hermes at a pinned commit, the wheel closure. psutil and httptools are cross-built in the container (`apps/pycross.sh`: a build-platform Python reading the riscv64 sysconfig). 187 MB.
 - **Installed over SSH during a PureOrange session.** `uart.py` writes the board's address to `PO_IPFILE`; the host streams a tar into `/apps`. Busybox gains `tar`, `chroot` and `mount -o bind`/`noatime` (`FEATURE_MOUNT_FLAGS`), +4.6 KB initrd.
 - **Run:** `chroot /apps/claude` with `/proc` and a `/dev` bind mount.

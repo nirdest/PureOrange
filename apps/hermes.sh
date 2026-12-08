@@ -1,7 +1,7 @@
 #!/bin/sh
 # Hermes Agent tree for the SD apps region (ADR 0028). Runs on the host (uv); the riscv64
 # C extensions without PyPI wheels are cross-built in the container by apps/pycross.sh.
-# Out: out/apps/hermes.tar, extracted into the same chroot as apps/claude.sh (it has the libc).
+# Out: out/apps/hermes.tar, extracted into the same chroot as apps/rt.sh (it has the libc).
 set -eu
 cd "$(dirname "$0")/.."
 REV=29ab346bbb94bda074bfcb0606b00833e3664b0c          # NousResearch/hermes-agent, 2026-12-07
@@ -18,7 +18,7 @@ for f in $T:py.tgz $A:pyarm.tgz; do
 done
 tar -xzf $W/py.tgz -C $W/stage/opt
 git clone -q https://github.com/NousResearch/hermes-agent $W/src && git -C $W/src checkout -q $REV
-uv pip compile -q --python-platform riscv64-unknown-linux --python-version 3.14 $W/src/pyproject.toml -o $W/req.txt
+(cd $W/src && uv pip compile -q --python-platform riscv64-unknown-linux --python-version 3.14 pyproject.toml -o $W/req.txt)   # cwd: its [tool.uv] settings apply
 # no riscv64 wheels on PyPI: psutil, httptools are cross-built; the rest (cffi, cryptography,
 # pillow, pillow-heif, firecrawl-anydoc, resvg-py) are left out: not on the chat path
 NOWHEEL='cffi|cryptography|firecrawl-anydoc|httptools|pillow|pillow-heif|psutil|resvg-py'
