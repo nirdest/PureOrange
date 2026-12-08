@@ -86,7 +86,7 @@ The board boots from our card with no laptop and no UART.
 - **Sandboxing.** Every application runs as its own user in its own namespaces, with cgroup limits. Its secrets come only from its own tmpfs. AI agents never see other layers' keys.
 - **Memory:** zram, plus a measured RSS budget for each layer.
 - **Gate:** targets 4, 6, 7 and 15; all six applications pass a 24-hour workload with no OOM.
-- **Status (2026-12-09):** rootless podman + crun + pasta runs native and amd64/arm64 images from the SD apps region; `podman run` 0.7 s, 4.5 MB per idle container, LAN blocked, no block devices (ADR 0032, `tests/containers.sh`).
+- **Status (2026-12-09):** rootless podman + crun + pasta runs native and amd64/arm64 images from the SD apps region; `podman run` 0.7 s, 4.5 MB per idle container, LAN blocked, no block devices (ADR 0032, `tests/containers.sh`). Claude Code (alpine + Node), Codex (native riscv64 binary) and Hermes (riscv64 CPython) each reached their provider (401 with dummy keys) from rootless containers. Codex under qemu-aarch64 is too slow to use: run agents as riscv64.
 
 ### P5: Recovery without physical access (owner's choice: own access point + web page)
 Status: the access point, page and fallback work on the board (v0.7.0, ADR 0019). BLE recovery (encrypted GATT request, web page and scripted client) passed its hardware test (ADR 0023). Still open: persisting credentials (needs P3 storage), a scan while the AP is up, and a scripted phone test.
