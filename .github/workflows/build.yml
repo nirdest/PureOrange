@@ -31,7 +31,7 @@ jobs:
             { tail -5 hermes.log | sed 's/^/::error::/'; exit 1; }
           cd out/apps && sha256sum -c --ignore-missing ../../apps/SHA256SUMS && test -f hermes.tar ||
             { sha256sum hermes.tar | sed 's/^/::error::CI built /'
-              cd hermes-work/stage && echo "::error::$(for d in opt/python opt/hermes-site/*; do echo "$(find $d -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | cut -d" " -f1 | sha256sum | cut -c1-12) $d"; done | tr '\n' '|')"; exit 1; }
+              mkdir /tmp/h && tar -xf hermes.tar -C /tmp/h && cd /tmp/h && echo "::error::$(for d in opt/python opt/hermes-site/*; do echo "$(find $d -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | cut -d" " -f1 | sha256sum | cut -c1-12) $d"; done | tr '\n' '|')"; exit 1; }
       - name: Same bytes as the maintainer's arm64 build
         if: startsWith(github.ref, 'refs/tags/v')
         # mismatches as annotations: readable on the run page and via the check-runs API
