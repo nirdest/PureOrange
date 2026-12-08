@@ -1,7 +1,7 @@
 set -e
 mkdir -p /x/host /x/rv && tar -xzf /s/pyarm.tgz -C /x/host && tar -xzf /s/py.tgz -C /x/rv
 H=/x/host/python/bin/python3; RV=/x/rv/python
-$H -m pip install -q setuptools wheel
+$H -m pip install -q setuptools==84.2.1 wheel   # pinned: the version lands in WHEEL
 for p in "$@"; do $H -m pip download -q --no-deps --no-binary "${p%%==*}" -d /x/src "$p"; done
 SC=$(ls $RV/lib/python3.14/_sysconfigdata__linux_riscv64-linux-gnu.py)
 # crossenv trick: the build python reads the target's sysconfig

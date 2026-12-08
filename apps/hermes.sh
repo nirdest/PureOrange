@@ -8,7 +8,8 @@ REV=29ab346bbb94bda074bfcb0606b00833e3664b0c          # NousResearch/hermes-agen
 PBS=20261201 PY=3.14.10
 W=$PWD/out/apps/hermes-work; rm -rf $W; mkdir -p $W/stage/opt
 T=cpython-$PY+$PBS-riscv64-unknown-linux-gnu-install_only_stripped.tar.gz
-A=cpython-$PY+$PBS-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz
+# the container's own arch runs the cross build (pycross.sh): aarch64 on the laptop, x86_64 in CI
+A=cpython-$PY+$PBS-$(${DOCKER:-podman} run --rm ${IMG:-localhost/pureorange-build} uname -m)-unknown-linux-gnu-install_only_stripped.tar.gz
 for f in $T:py.tgz $A:pyarm.tgz; do
 	curl -fsSL -o $W/${f#*:} https://github.com/astral-sh/python-build-standalone/releases/download/$PBS/${f%%:*}
 done
@@ -27,8 +28,10 @@ S=$W/stage/opt/hermes-site
 uv pip install -q --python-platform riscv64-unknown-linux --python-version 3.14 --only-binary :all: --no-deps --target $S -r $W/req-ok.txt
 (cd $W/src && HERMES_NIX_BUILD=1 uv build -q --wheel -o $W/wheel .)   # the build refuses plain installs otherwise
 uv pip install -q --python-platform riscv64-unknown-linux --python-version 3.14 --no-deps --target $S $W/wheel/*.whl
+# uv stamps its install time into the local wheel's metadata: the only byte that differs between builds
+D=$S/hermes_agent-0.0.0.dist-info; rm $D/uv_cache.json; grep -v '/uv_cache.json,' $D/RECORD > $D/R && mv $D/R $D/RECORD
 mkdir -p $W/xw && cp apps/pycross.sh $W/xw/build.sh
-podman run --rm -v "$W:/s" localhost/pureorange-build sh /s/xw/build.sh psutil==7.2.2 httptools==0.8.0 >/dev/null
+${DOCKER:-podman} run --rm -v "$W:/s" ${IMG:-localhost/pureorange-build} sh /s/xw/build.sh psutil==7.2.2 httptools==0.8.0 >/dev/null
 for w in $W/xw/out/*.whl; do unzip -qo $w -d $S; done
 # Hermes knows arm64 and x64 only (riscv64 normalizes to "unknown"), and every terminal command
 # asks its package manager for the PATH (pm.store.current_target): name riscv64 in both places. Its store has nothing for it, so
@@ -37,5 +40,8 @@ sed -i.orig 's/    elif machine in ("x86_64", "amd64", "x64"):/    elif machine 
         arch = "riscv64"\
 &/' $S/pm/store.py && grep -q 'arch = "riscv64"' $S/pm/store.py && rm $S/pm/store.py.orig
 F=$S/hermes_platform/host/facts.py; sed -i.orig 's/^    "arm64": "arm64", "aarch64": "arm64",$/& "riscv64": "riscv64",/' $F && grep -q '"riscv64": "riscv64"' $F && rm $F.orig
-COPYFILE_DISABLE=1 tar -C $W/stage -cf out/apps/hermes.tar opt
-ls -l out/apps/hermes.tar
+# deterministic archive (same rules as apps/rt.sh), written in the container: GNU tar
+${DOCKER:-podman} run --rm -v "$W:/s" -v "$PWD:/src:ro" ${IMG:-localhost/pureorange-build} sh -c '
+	E=$(. /src/kernel/source.env; echo $KERNEL_EPOCH); find /s/stage -exec touch -h -d @$E {} +
+	tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@$E -C /s/stage -cf /s/hermes.tar opt'
+mv $W/hermes.tar out/apps/hermes.tar; shasum -a 256 out/apps/hermes.tar

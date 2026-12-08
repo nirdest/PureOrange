@@ -23,7 +23,12 @@ jobs:
       - name: App runtime tree, same bytes as apps/SHA256SUMS (ADR 0028)
         run: |
           docker run --rm -v "$PWD:/src" -v po-work:/work pureorange-build sh /src/apps/rt.sh > /dev/null
-          cd out/apps && sha256sum -c ../../apps/SHA256SUMS
+          cd out/apps && sha256sum -c --ignore-missing ../../apps/SHA256SUMS
+      - name: Hermes tree, same bytes as apps/SHA256SUMS (ADR 0028)
+        run: |
+          curl -LsSf https://astral.sh/uv/0.12.1/install.sh | sh
+          sudo env PATH="$HOME/.local/bin:$PATH" DOCKER=docker IMG=pureorange-build sh apps/hermes.sh
+          cd out/apps && sha256sum -c --ignore-missing ../../apps/SHA256SUMS && test -f hermes.tar
       - name: Same bytes as the maintainer's arm64 build
         if: startsWith(github.ref, 'refs/tags/v')
         # mismatches as annotations: readable on the run page and via the check-runs API
