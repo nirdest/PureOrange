@@ -16,6 +16,8 @@ if test "${ok}" = 1; then
 	if imxtract 0x40000000 transmission ${rd_end}; then setexpr rd_end ${rd_end} + ${filesize}; else echo "PO: no transmission layer"; fi
 	# the kernel unpacks concatenated cpio archives; gen_init_cpio pads each to 512 bytes
 	if load mmc 0:1 ${rd_end} /boot/po/secrets.cpio; then setexpr rd_end ${rd_end} + ${filesize}; else echo "PO: no secrets.cpio"; fi
+	# the apps region map (ADR 0027), device-specific like the secrets; absent: no apps region
+	if load mmc 0:1 ${rd_end} /boot/po/apps.cpio; then setexpr rd_end ${rd_end} + ${filesize}; fi
 	setexpr rd_size ${rd_end} - ${ramdisk_addr_r}
 	booti ${kernel_addr_r} ${ramdisk_addr_r}:${rd_size} ${fdt_addr_r}
 fi

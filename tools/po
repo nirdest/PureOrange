@@ -39,6 +39,8 @@ secrets) # decrypt secrets/device.env.age in the container, stream the cpio to t
           | ssh "$PO_SSH" "sudo -n sh -c 'umask 077; cat > /boot/po/secrets.cpio.new && [ -s /boot/po/secrets.cpio.new ]'"
         ssh "$PO_SSH" "sudo -n sh -c 'cpio -it < /boot/po/secrets.cpio.new 2>/dev/null | grep -q authorized_keys && mv /boot/po/secrets.cpio.new /boot/po/secrets.cpio'"
         echo "secrets.cpio installed" ;;
+apps-setup) # once per board: the SD apps region of ADR 0027 ($2 = size in MiB, default 1024)
+        ssh "$PO_SSH" "sudo -n sh -s ${2:-}" < board/apps-setup.sh ;;
 secrets-set) # $2 = KEY, raw value on stdin: printf %s "$pass" | tools/po secrets-set WIFI_PSK
         podman run --rm -i -v "$PWD:/src" -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets-set.sh "${2:?usage: tools/po secrets-set KEY < value}" ;;
 release) # $2 = vX.Y.Z: record and sign the sums of this build; CI must reproduce them to publish

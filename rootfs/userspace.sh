@@ -56,6 +56,12 @@ if [ ! -x $RV/busybox ]; then
 	mkdir -p $S/bb/miscutils/bleaes && tar -xJf /opt/src/wpa_*.orig.tar.xz -C $S/bb/miscutils/bleaes \
 		--strip-components=2 --wildcards '*/src/crypto/aes*' '*/src/crypto/crypto.h' '*/src/utils/*.h'
 	W=$S/bb/miscutils/bleaes
+	# losetup -S SIZE: bound the loop device (lo_sizelimit) to the apps region (ADR 0027)
+	sed -i -e 's/"cdPo:far" "\\0"/"cdPo:farS:" "\\0"/' -e 's/&opt_o);/\&opt_o, \&opt_S);/' \
+		-e 's/char \*opt_o;/char *opt_o, *opt_S = NULL;/' \
+		-e 's/set_loop(&d, argv\[0\], offset, 0, flags)/set_loop(\&d, argv[0], offset, opt_S ? xatoull(opt_S) : 0, flags)/' \
+		$S/bb/util-linux/losetup.c
+	[ $(grep -c opt_S $S/bb/util-linux/losetup.c) = 3 ] || { echo "losetup -S patch did not apply"; exit 1; }
 	# protocol test on the build host first (rootfs/blerecover/test.c)
 	gcc -O1 -I$W -I$W/utils -DCONFIG_NO_STDOUT_DEBUG -o $S/bletest /src/rootfs/blerecover/test.c \
 		$W/crypto/aes-gcm.c $W/crypto/aes-internal.c $W/crypto/aes-internal-enc.c && $S/bletest
@@ -83,7 +89,7 @@ if [ ! -x $RV/busybox ]; then
 		TAIL FEATURE_FANCY_TAIL TEE TIMEOUT TOUCH TR FEATURE_TR_CLASSES TRUE UNAME UPTIME WC \
 		ECHO PRINTF TEST TEST1 FIND FEATURE_FIND_TYPE FEATURE_FIND_NOT FEATURE_FIND_EXEC FEATURE_FIND_MAXDEPTH \
 		XARGS GREP EGREP AWK SED VI LESS HEXDUMP \
-		PS FREE KILL KILLALL PIDOF TOP DMESG MOUNT UMOUNT HALT POWEROFF REBOOT WATCHDOG \
+		PS FREE KILL KILLALL PIDOF TOP DMESG MOUNT UMOUNT LOSETUP HALT POWEROFF REBOOT WATCHDOG \
 		IP FEATURE_IP_ADDRESS FEATURE_IP_LINK FEATURE_IP_ROUTE HTTPD FEATURE_HTTPD_CGI \
 		FEATURE_HTTPD_SETUID FEATURE_HTTPD_BASIC_AUTH UDHCPC UDHCPD WGET NC PING NETSTAT NTPD BLERECOVER; do echo "CONFIG_$c=y"; done > $S/bb.frag
 	# busybox's allnoconfig ignores KCONFIG_ALLCONFIG: turn the list on, take defaults for the

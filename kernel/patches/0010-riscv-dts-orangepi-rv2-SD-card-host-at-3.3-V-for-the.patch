@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <pureorange@localhost>
+Date: Tue, 18 Mar 2025 02:29:27 +0000
+Subject: [PATCH] riscv: dts: orangepi-rv2: SD card host on, at 3.3 V only
+
+Applications need persistent storage, and the owner chose the SD card over
+the NVMe (ADR 0027). PureOrange writes only inside one preallocated,
+immutable file on the stock root, through a loop device bounded to that
+file's blocks; it never mounts the stock filesystem.
+
+no-1-8-v keeps the card out of UHS signalling: a card left at 1.8 V by a
+warm reset may not be readable by the boot ROM and U-Boot.
+---
+ arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+--- a/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
++++ b/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dts
+@@ -1229,3 +1229,9 @@ &uart2 {
+ 		max-speed = <1500000>;
+ 	};
+ };
++
++/* the SD card (stock root) for the apps region of ADR 0027: 3.3 V signalling only */
++&sdhci0 {
++	no-1-8-v;
++	status = "okay";
++};
+-- 
+2.47.3
+
