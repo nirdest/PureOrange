@@ -86,6 +86,12 @@ The board boots from our card with no laptop and no UART.
 - **Sandboxing.** Every application runs as its own user in its own namespaces, with cgroup limits. Its secrets come only from its own tmpfs. AI agents never see other layers' keys.
 - **Memory:** zram, plus a measured RSS budget for each layer.
 - **Gate:** targets 4, 6, 7 and 15; all six applications pass a 24-hour workload with no OOM.
+- **Status (2026-12-08):**
+  - Claude Code 2.1.112, Hermes Agent and Transmission start on the board from the SD runtime tree (ADR 0027–0029, `tests/apps.sh`).
+  - Transmission downloaded a 612 MB ISO and its sha256 checked out.
+  - Codex is being cross-built.
+  - Real agent answers wait for the owner's API keys.
+  - No sandboxing yet: the apps run as root in a chroot.
 
 ### P5: Recovery without physical access (owner's choice: own access point + web page)
 Status: the access point, page and fallback work on the board (v0.7.0, ADR 0019). BLE recovery (encrypted GATT request, web page and scripted client) passed its hardware test (ADR 0023). Still open: persisting credentials (needs P3 storage), a scan while the AP is up, and a scripted phone test.
@@ -134,3 +140,6 @@ Status: the access point, page and fallback work on the board (v0.7.0, ADR 0019)
 2. **NVMe:** allowed, only under `/mnt/pureorange/`.
 3. **No power meter:** P6 uses proxies. A USB power relay for automated power-cut tests is still open.
 4. **Recovery:** own access point with a web page for SSID and password (P5).
+
+## Owner decisions (2026-12-08)
+1. **App storage on the SD card, not the NVMe, for now:** the 1 GiB immutable apps region of ADR 0027.
