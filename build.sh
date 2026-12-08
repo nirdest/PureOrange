@@ -79,7 +79,7 @@ need() { riscv64-linux-gnu-readelf -d "$1" | sed -n 's/.*Shared library: \[\(.*\
   while [ -n "$todo" ]; do set -- $todo; f=$1; shift; todo="$*"
 	for l in $(need $f); do
 		case " $seen " in *" $l "*) continue;; esac; seen="$seen $l"
-		p=$(readlink -f $(find /opt/tr/usr/lib /opt/tr/lib -name "$l" | head -1))
+		p=$(readlink -f $(find /opt/tr/usr/lib -name "$l" | head -1))
 		echo "file /lib/riscv64-linux-gnu/$l $p 0755 0 0"; todo="$todo $p"
 	done
   done

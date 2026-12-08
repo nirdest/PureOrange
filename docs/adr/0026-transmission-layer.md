@@ -23,6 +23,10 @@
 - Used RAM grows from 20.4 to 26.4 MB with the daemon running.
 - U-Boot prompt to `Starting kernel` grows from 1.23 s to 2.48 s (+1.25 s, twice the estimate). The 18.4 MB FIT is read on every boot, even when the daemon is not used: the main reason for the smaller build below.
 
+## Limits
+- **No place to download to.** The kernel has no `BLOCK`, so torrents land in RAM only. The layer becomes useful with the ADR 0025 kernel (NVMe, ext4, `/mnt/pureorange`). That kernel touches the owner's disk read-write, so a hang mid-write puts their filesystem at risk: it needs its own risk note and gate.
+- **Size breakdown (zstd, per file):** libcrypto 1.72 MB, the daemon 0.93 MB, libc 0.73 MB, libstdc++ 0.72 MB. Debian's libcurl pulls in about 3.5 MB through librtmp (gnutls, nettle, gmp, p11-kit) and libldap (krb5, sasl). The daemon itself needs libpsl (idn2, unistring) and libsystemd.
+
 ## Next
 - A smaller build: Transmission from source against libcurl with only HTTPS (a single TLS backend, no ldap/krb5/rtmp/ssh), static. Target: under 2 MB zstd.
 - Before the layer goes into every slot, check the free space on `/boot`.
