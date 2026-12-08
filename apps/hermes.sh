@@ -17,7 +17,7 @@ for f in $T:py.tgz $A:pyarm.tgz; do
 	echo "$(grep " ${f%%:*}\$" $W/SUMS | cut -d' ' -f1)  $W/${f#*:}" | shasum -a 256 -c - >/dev/null
 done
 tar -xzf $W/py.tgz -C $W/stage/opt
-git clone -q https://github.com/NousResearch/hermes-agent $W/src && git -C $W/src checkout -q $REV
+git init -q $W/src && git -C $W/src fetch -q --depth 1 https://github.com/NousResearch/hermes-agent $REV && git -C $W/src checkout -q FETCH_HEAD
 (cd $W/src && uv pip compile -q --python-platform riscv64-unknown-linux --python-version 3.14 pyproject.toml -o $W/req.txt)   # cwd: its [tool.uv] settings apply
 # no riscv64 wheels on PyPI: psutil, httptools are cross-built; the rest (cffi, cryptography,
 # pillow, pillow-heif, firecrawl-anydoc, resvg-py) are left out: not on the chat path
@@ -30,5 +30,12 @@ uv pip install -q --python-platform riscv64-unknown-linux --python-version 3.14 
 mkdir -p $W/xw && cp apps/pycross.sh $W/xw/build.sh
 podman run --rm -v "$W:/s" localhost/pureorange-build sh /s/xw/build.sh psutil==7.2.2 httptools==0.8.0 >/dev/null
 for w in $W/xw/out/*.whl; do unzip -qo $w -d $S; done
+# Hermes knows arm64 and x64 only (riscv64 normalizes to "unknown"), and every terminal command
+# asks its package manager for the PATH (pm.store.current_target): name riscv64 in both places. Its store has nothing for it, so
+# commands run with the runtime's own bash and PATH. Upstream-worthy.
+sed -i.orig 's/    elif machine in ("x86_64", "amd64", "x64"):/    elif machine == "riscv64":\
+        arch = "riscv64"\
+&/' $S/pm/store.py && grep -q 'arch = "riscv64"' $S/pm/store.py && rm $S/pm/store.py.orig
+F=$S/hermes_platform/host/facts.py; sed -i.orig 's/^    "arm64": "arm64", "aarch64": "arm64",$/& "riscv64": "riscv64",/' $F && grep -q '"riscv64": "riscv64"' $F && rm $F.orig
 COPYFILE_DISABLE=1 tar -C $W/stage -cf out/apps/hermes.tar opt
 ls -l out/apps/hermes.tar

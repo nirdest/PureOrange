@@ -1,0 +1,24 @@
+#!/bin/sh
+# app CMD...: run CMD from the app runtime /apps/rt (ADR 0030). The board's /dev is never
+# visible there: the chroot gets its own /dev with only the character devices programs need,
+# and CMD runs as uid 1000, which owns nothing but /home/po and /tmp in the tree. A root-owned
+# tree, /apps mounted nosuid,nodev, and no root inside the chroot: the agents' shell tools
+# cannot reach the SD card, the boot files, SPI-NOR or the NVMe.
+R=/apps/rt
+[ -x $R/usr/bin/env ] || { echo "app: no runtime in $R" >&2; exit 1; }
+if ! grep -q " $R/dev " /proc/mounts; then
+	cd $R && mkdir -p proc dev tmp home/po etc || exit 1
+	chmod 1777 tmp; chown 1000:1000 home/po; cp /etc/resolv.conf etc/
+	mount -t proc -o nosuid,nodev,noexec proc proc
+	mount -t tmpfs -o nosuid,noexec,mode=755,size=64k dev dev
+	mknod -m 666 dev/null c 1 3; mknod -m 666 dev/zero c 1 5; mknod -m 666 dev/full c 1 7
+	mknod -m 666 dev/random c 1 8; mknod -m 666 dev/urandom c 1 9; mknod -m 666 dev/tty c 5 0
+	mkdir dev/pts && mount -t devpts -o nosuid,noexec,newinstance,ptmxmode=666 devpts dev/pts
+	ln -s pts/ptmx dev/ptmx; ln -s /proc/self/fd dev/fd
+fi
+# the caller's provider settings pass in (keys, tokens, base URLs); nothing else of the board's environment
+IFS='
+'
+exec env -i PATH=/usr/bin:/bin HOME=/home/po TERM=${TERM:-dumb} LANG=C.UTF-8 \
+	NODE_OPTIONS=--use-bundled-ca PYTHONPATH=/opt/hermes-site \
+	$(env | grep -E '^[A-Z0-9_]+_(API_KEY|TOKEN|BASE_URL)=') chpst -u 1000:1000 -/ $R "$@"
