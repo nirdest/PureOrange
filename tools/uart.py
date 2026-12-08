@@ -7,7 +7,7 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
 usage: tools/po boot [label] [settle_s measure_s]
-env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT
+env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT, PO_WAIT
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, re, socket, subprocess, sys, time
@@ -56,7 +56,11 @@ class Uart:
         return None
 
     def send(self, line):
-        self.s.sendall(line.encode() + b"\r")
+        # paced: a long line sent in one burst lost its middle (UART RX overrun, tr-download)
+        b = line.encode() + b"\r"
+        for i in range(0, len(b), 32):
+            self.s.sendall(b[i:i + 32])
+            time.sleep(0.01)
 
     mark = 0
 
@@ -133,7 +137,7 @@ def main():
             except OSError as e:
                 t["metrics"] = f"error {e}"
         u.send(os.environ.get("PO_FINAL", "reboot -f"))   # e.g. "killall -STOP watchdog"
-    t["back_spl"] = u.wait(b"U-Boot SPL", 120)     # PMIC reboot, else WDT
+    t["back_spl"] = u.wait(b"U-Boot SPL", int(os.environ.get("PO_WAIT", 120)))   # PMIC reboot, else WDT; PO_WAIT: long PO_FINAL
     t["back_kernel"] = u.wait(b"Starting kernel", 60)
     ok = stock_back()
     t["stock_ssh"] = ok

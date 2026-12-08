@@ -38,6 +38,7 @@ tools/po pull vX   # the board downloads release vX (>= v0.4.1, signed for that 
 tools/po try       # trial-boot the inactive slot; promote it after READY + NET + SSH login
 tools/po boot X    # one-shot boot of the active slot, probes, back to stock; log in results/uart/
 tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock
+tools/po apps-setup [MiB]  # once per board: the SD apps region (ADR 0027), an immutable file on stock
 tests/recovery-ap.sh [slot]  # hardware test of the recovery AP; run it for every userspace change
 tests/recovery-ble.sh [slot] # same over Bluetooth LE from the Mac (PYTHON = venv with bleak, cryptography)
 ```
@@ -56,5 +57,7 @@ Images are device-neutral. Secrets exist in plaintext only inside the container 
 - The UART driver is `SERIAL_PXA_KY_X1` (`ky,pxa-uart`) and pinctrl is `pinconf-single-aib` (`PINCTRL_SINGLE`).
 - Network: both GbE ports have no cable. The uplink is the onboard AP6256 (brcmfmac, SDIO at SDR50: SDR104 times out, ADR 0018). After 60 s without an address `/bin/wifi` opens the WPA2 recovery AP `PureOrange` with a web page for new credentials (ADR 0019). macOS redacts scanned SSIDs, so check the AP from the board side (`carrier`, `ps`).
 - Bluetooth (ADR 0023): the AP6256 BT sits on uart2 and is driven by upstream `hci_bcm` (patch 0008). The stock public address is bonded on the owner's devices, so PureOrange advertises from a random static address. An LE ATT socket must then bind `BDADDR_LE_RANDOM`, or it never accepts a connection.
+- Apps region (ADR 0027): `/boot/po/apps.img` is `chattr +i`, and PureOrange writes its blocks through a bounded loop device on `mmcblk0`. Never remove, move or defragment it, and never shrink the stock root, while `apps.cpio` maps it.
+- UART input: a long `PO_FINAL` line sent in one burst lost its middle; `uart.py` now paces sends in 32-byte chunks. Set `PO_WAIT` when a `PO_FINAL` runs longer than 120 s.
 - initramfs lists: a `dir` line must come before any file under it. The kernel creates no parent directories, so the file silently goes missing.
 - Prior research (Russian): `../orangepi-rv2/` (reports, `experiments/LOG.md`, `HANDOFF.md`).

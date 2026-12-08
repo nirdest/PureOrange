@@ -23,8 +23,14 @@
 - Used RAM grows from 20.4 to 26.4 MB with the daemon running.
 - U-Boot prompt to `Starting kernel` grows from 1.23 s to 2.48 s (+1.25 s, twice the estimate). The 18.4 MB FIT is read on every boot, even when the daemon is not used: the main reason for the smaller build below.
 
+- **A real download (2026-12-08, `results/uart/20261208-*-tr-download.log`):**
+  - Debian 13.8 riscv64 netinst (612 MB) went into the SD apps region (ADR 0027) in under 240 s, about 2.5 MB/s over Wi-Fi.
+  - The peers came from DHT: the Debian tracker port is unreachable from this network, from the Mac as well.
+  - Its sha256, read on stock straight from the image, matches Debian's `SHA256SUMS`.
+  - While downloading: 18.4k IRQ/s (Wi-Fi SDIO and IPIs), CPU 91 % idle.
+
 ## Limits
-- **No place to download to.** The kernel has no `BLOCK`, so torrents land in RAM only. The layer becomes useful with the ADR 0025 kernel (NVMe, ext4, `/mnt/pureorange`). That kernel touches the owner's disk read-write, so a hang mid-write puts their filesystem at risk: it needs its own risk note and gate.
+- **Storage:** the 1 GiB SD apps region of ADR 0027. The NVMe would be the better home for downloads, once the owner agrees.
 - **Size breakdown (zstd, per file):** libcrypto 1.72 MB, the daemon 0.93 MB, libc 0.73 MB, libstdc++ 0.72 MB. Debian's libcurl pulls in about 3.5 MB through librtmp (gnutls, nettle, gmp, p11-kit) and libldap (krb5, sasl). The daemon itself needs libpsl (idn2, unistring) and libsystemd.
 
 ## Next
