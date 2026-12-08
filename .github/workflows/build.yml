@@ -20,6 +20,10 @@ jobs:
         run: docker run --rm -v "$PWD:/src" -v po-work:/work pureorange-build sh /src/build.sh
       - name: Sums
         run: cat out/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: App runtime tree, same bytes as apps/SHA256SUMS (ADR 0028)
+        run: |
+          docker run --rm -v "$PWD:/src" -v po-work:/work pureorange-build sh /src/apps/rt.sh > /dev/null
+          cd out/apps && sha256sum -c ../../apps/SHA256SUMS
       - name: Same bytes as the maintainer's arm64 build
         if: startsWith(github.ref, 'refs/tags/v')
         # mismatches as annotations: readable on the run page and via the check-runs API
