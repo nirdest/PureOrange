@@ -84,3 +84,4 @@
 {"date": "2026-12-08", "label": "apps-sandbox-loop", "pass": true, "log": "results/uart/20261208-202337-apps.log", "uid": 1000, "dev": "fd full null ptmx pts random tty urandom zero", "loop": {"claude": "tool-ran PO-LOOP-OK", "hermes": "tool-ran PO-LOOP-OK", "codex": "tool-ran PO-LOOP-OK"}, "rt_tar_bytes": 291645440, "apps_region_used_kb": 714812}
 {"date": "2026-12-08", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.52, "net_s_max": 7.56}
 {"date": "2026-12-08", "label": "apps-rt-trim", "pass": true, "log": "results/uart/20261208-212253-apps.log", "rt_tar_bytes": 251269120, "apps_region_used_kb": 673984}
+{"date": "2026-12-08", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.51, "net_s_max": 7.55}
