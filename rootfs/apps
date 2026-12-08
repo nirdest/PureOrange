@@ -11,4 +11,4 @@ sb() { dd if=/dev/loop0 bs=1 skip=$1 count=$2 2>/dev/null | hexdump -ve '1/1 "%0
 if [ "$(sb 1080 2)" != 53ef ] || [ "$(sb 1128 16)" != "$(echo "$uuid" | tr -d -)" ]; then
 	losetup -d /dev/loop0; log "refused: no ext4 with the recorded UUID at the mapped offset"; exit 1
 fi
-mkdir -p /apps && mount -t ext4 /dev/loop0 /apps && log "mounted size=$size" || log "mount failed"
+mkdir -p /apps && mount -t ext4 -o noatime /dev/loop0 /apps && log "mounted size=$size" || log "mount failed"

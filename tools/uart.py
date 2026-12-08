@@ -7,7 +7,7 @@ board/boot.cmd -> wait for PO-READY -> run probes -> `reboot -f` back to stock
 stock ssh. Nothing is written to SPI-NOR, U-Boot env or /boot/boot.scr.
 
 usage: tools/po boot [label] [settle_s measure_s]
-env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT, PO_WAIT
+env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT, PO_WAIT, PO_IPFILE
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
 import os, re, socket, subprocess, sys, time
@@ -126,6 +126,8 @@ def main():
         t["net"] = u.wait(b"PO-NET ip=", 30, since=k)
         if t["net"]:                                   # health gate: a real login from here
             ip = u.buf[u.mark:u.buf.find(b" ", u.mark)].decode()
+            if os.environ.get("PO_IPFILE"):                 # host-side work during a long PO_FINAL
+                open(os.environ["PO_IPFILE"], "w").write(ip)
             t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=board/known_hosts",
                                         "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
                                         f"root@{ip}", "true"]) == 0

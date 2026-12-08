@@ -1,0 +1,25 @@
+#!/bin/sh
+# Claude Code app tree for the SD apps region (ADR 0028), built in the container:
+# Debian riscv64 Node 20 (same SNAPSHOT as the image) + ripgrep + the last npm release
+# that still ships cli.js (2.1.112; later ones are x64/arm64 binaries only). Out: out/apps/claude.tar
+set -eu
+V=2.1.112
+SRI=sha512-9FUgJ0EOvILyhIqxFKNVliebiUjL68dwpEW3eGSSe0vkVDJ1c5qMDNWc22gW3zkD7zRAqtfQPSGv0t4vMM2DPA==
+EPOCH=$(. /src/kernel/source.env; echo $KERNEL_EPOCH)
+W=/work/apps/claude; rm -rf $W; mkdir -p $W/debs $W/root
+cd $W/debs
+apt-get update -qq
+# the full dependency closure, as apt would install it on a riscv64 system (no recommends)
+apt-get download -q $(apt-get -s install --no-install-recommends nodejs:riscv64 ripgrep:riscv64 \
+	| awk '/^Inst / {print $2}') >/dev/null 2>&1
+for d in *.deb; do dpkg-deb -x $d $W/root; done
+curl -fsSL -o $W/cc.tgz https://registry.npmjs.org/@anthropic-ai/claude-code/-/claude-code-$V.tgz
+[ "sha512-$(openssl dgst -sha512 -binary $W/cc.tgz | base64 -w0)" = "$SRI" ] || { echo "claude-code $V: integrity mismatch"; exit 1; }
+mkdir -p $W/root/opt/claude-code && tar -xzf $W/cc.tgz -C $W/root/opt/claude-code --strip-components=1
+rm -rf $W/root/usr/share/doc $W/root/usr/share/man $W/root/usr/share/lintian $W/root/opt/claude-code/vendor/ripgrep
+ln -s usr/lib $W/root/lib; ln -s usr/bin $W/root/bin   # usrmerge links (base-files makes them)
+mkdir -p $W/root/tmp $W/root/proc $W/root/dev $W/root/etc $W/root/root
+find $W/root -exec touch -h -d @$EPOCH {} +
+mkdir -p /src/out/apps
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@$EPOCH -C $W/root -cf /src/out/apps/claude.tar .
+du -sh $W/root; ls -l /src/out/apps/claude.tar; sha256sum /src/out/apps/claude.tar
