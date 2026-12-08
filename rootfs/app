@@ -16,9 +16,10 @@ if ! grep -q " $R/dev " /proc/mounts; then
 	mkdir dev/pts && mount -t devpts -o nosuid,noexec,newinstance,ptmxmode=666 devpts dev/pts
 	ln -s pts/ptmx dev/ptmx; ln -s /proc/self/fd dev/fd
 fi
-# the caller's provider settings pass in (keys, tokens, base URLs); nothing else of the board's environment
+# provider keys from the secrets bundle (/etc/apps.env, root-only), then the caller's keys, tokens and
+# base URLs (they win); nothing else of the board's environment
 IFS='
 '
 exec env -i PATH=/usr/bin:/bin HOME=/home/po TERM=${TERM:-dumb} LANG=C.UTF-8 \
 	NODE_OPTIONS=--use-bundled-ca PYTHONPATH=/opt/hermes-site \
-	$(env | grep -E '^[A-Z0-9_]+_(API_KEY|TOKEN|BASE_URL)=') chpst -u 1000:1000 -/ $R "$@"
+	$(cat /etc/apps.env 2>/dev/null) $(env | grep -E '^[A-Z0-9_]+_(API_KEY|TOKEN|BASE_URL)=') chpst -u 1000:1000 -/ $R "$@"

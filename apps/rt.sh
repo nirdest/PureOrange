@@ -18,7 +18,7 @@ for d in *.deb; do dpkg-deb -x $d $W/root; done
 curl -fsSL -o $W/cc.tgz https://registry.npmjs.org/@anthropic-ai/claude-code/-/claude-code-$V.tgz
 [ "sha512-$(openssl dgst -sha512 -binary $W/cc.tgz | base64 -w0)" = "$SRI" ] || { echo "claude-code $V: integrity mismatch"; exit 1; }
 mkdir -p $W/root/opt/claude-code && tar -xzf $W/cc.tgz -C $W/root/opt/claude-code --strip-components=1
-rm -rf $W/root/usr/share/doc $W/root/usr/share/man $W/root/usr/share/lintian $W/root/opt/claude-code/vendor/ripgrep
+rm -rf $W/root/usr/share/doc $W/root/usr/share/man $W/root/usr/share/lintian $W/root/usr/share/info $W/root/usr/share/locale $W/root/usr/lib/riscv64-linux-gnu/gconv $W/root/opt/claude-code/vendor/ripgrep
 ln -s usr/lib $W/root/lib; ln -s usr/bin $W/root/bin   # usrmerge links (base-files makes them)
 # CA store: the image's own (ca-certificates, same SNAPSHOT); Codex and OpenSSL users need it
 mkdir -p $W/root/etc/ssl/certs && cp /etc/ssl/certs/ca-certificates.crt $W/root/etc/ssl/certs/

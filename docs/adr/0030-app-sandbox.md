@@ -28,6 +28,11 @@
 
 `tests/apps.sh` requires both the file and the answer for each agent. This proves the whole agent loop on the board: request, tool call, command in the sandbox, result, reply. The 401 checks against the real providers stay; they prove network and TLS.
 
+## Keys
+- **Path:** the provider keys are optional entries of the age bundle: `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`. They are set with `tools/po secrets-set` and `tools/po secrets`.
+- **On the board:** they become `/etc/apps.env` in `secrets.cpio` (0600 root). `/bin/app` hands them to the app's environment; a caller's own variables win.
+- **Plaintext:** never on the host disk, and outside the sandbox only root can read the file.
+
 ## Measured on the board (2026-12-08, `INSTALL=1 tests/apps.sh a`)
 - **Sandbox:** `id -u` = 1000. `/dev` holds `fd full null ptmx pts random tty urandom zero`. Writing `/etc` fails.
 - **Full loop through the mock:** Claude Code (Anthropic Messages, `Bash` tool), Hermes (Chat Completions, `terminal` tool) and Codex (Responses, `exec_command` tool) each ran the command in the sandbox and printed the mock's answer.
@@ -37,4 +42,4 @@
 ## Consequences
 - **Still open: network.** An app can reach anything the board can, including the LAN. A per-uid firewall needs netfilter; that is a later, measured addition.
 - **Still open: process visibility.** `/proc` shows every process, read-only for uid 1000.
-- **Size:** the shell, coreutils, git and perl add about 140 MB to the runtime tree (rt.tar 151 → 292 MB). Trimming perl, gconv and docs is open.
+- **Size:** the shell, coreutils, git and perl add about 140 MB to the runtime tree (rt.tar 151 → 292 MB). Dropping locale, info and gconv brings it to 251 MB; the region holds 674 MB of 1 GiB.
