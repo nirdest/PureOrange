@@ -8,6 +8,9 @@ publish = false
 [dependencies]
 # pure Rust, no C build scripts: the same bytes on any build host
 aes-gcm = { version = "0.10", default-features = false, features = ["aes"] }
+# WPA2 PMK = PBKDF2-HMAC-SHA1(passphrase, SSID, 4096)
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+sha1 = { version = "0.10", default-features = false }
 
 [profile.release]
 panic = "abort"

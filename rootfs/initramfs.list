@@ -9,6 +9,8 @@ dir /tmp 1777 0 0
 file /bin/busybox ${PO_BUSYBOX} 0755 0 0
 file /bin/po /work/rv/po 0755 0 0
 slink /bin/blerecover po 0777 0 0
+slink /bin/wpasta po 0777 0 0
+slink /bin/wificaps po 0777 0 0
 slink /init /bin/po 0777 0 0
 file /bin/measure ${PO_SRC}/rootfs/measure 0755 0 0
 dir /www 0755 0 0

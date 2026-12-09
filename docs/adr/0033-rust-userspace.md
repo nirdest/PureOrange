@@ -71,3 +71,13 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
 - **`4WAY_HANDSHAKE_STA_PSK` yes and `4WAY_HANDSHAKE_STA_1X` yes.** In station mode the firmware runs the WPA2 handshake itself. The Rust station supplicant therefore only derives the PMK (PBKDF2-HMAC-SHA1(passphrase, SSID, 4096)), sends one nl80211 CONNECT carrying it, and waits for `PORT_AUTHORIZED`.
 - **`4WAY_HANDSHAKE_AP_PSK` no, and no SAE offload.** For the recovery access point, the authenticator side of the 4-way handshake (EAPOL-Key, PTK/GTK, AES key wrap) must run in userspace, as wpa_supplicant does today.
 - **Plan:** 5a is the station supplicant, which removes wpa_supplicant from normal boots. 5b is the AP authenticator, after which wpa_supplicant goes away.
+
+## Step 5a: station supplicant `wpasta` (measured 2026-12-09)
+- **What it does:** `userspace/src/wpa.rs` reads the wpa_supplicant-style network file (hex or quoted SSID; 64-hex PMK or quoted passphrase) and derives the PMK with PBKDF2-HMAC-SHA1 (RustCrypto, tested against the IEEE 802.11i vector). It then sends nl80211 CONNECT with the RSN IE and the PMK, and follows the `mlme` multicast events: associated, `PORT_AUTHORIZED`, disconnect. It moves to the next network on refusal, after 20 s without authorization, or on disconnect.
+- **Where it runs:** `/bin/wifi` uses it in station mode. wpa_supplicant now runs only for the recovery access point (step 5b).
+- **Measured:**
+  - associated and authorized 2.9 s after start;
+  - 64 KB RSS;
+  - boot to `PO-NET` unchanged at about 8.6 s from kernel start, dominated by firmware load and DHCP;
+  - `/bin/po` is 37,824 bytes and `initrd.zst` is 1,648,128 bytes.
+- **Gates:** `recovery-ap`, `recovery-ble` and `containers` pass on slot a. After new credentials for a network that doesn't exist, `wpasta` gets `connect refused` and falls back to the provisioned network (associated, authorized, `PO-NET`).

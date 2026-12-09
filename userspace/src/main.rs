@@ -8,6 +8,7 @@ mod ble;
 mod init;
 mod nl;
 mod wificaps;
+mod wpa;
 #[cfg(not(test))]
 mod sys;
 
@@ -30,6 +31,11 @@ unsafe extern "C" fn po_main(sp: *const usize) -> ! {
         b"init" => init::main(envp),
         b"blerecover" => ble::main(),
         b"wificaps" => wificaps::main(),
+        b"wpasta" => {
+            let mut a: [&[u8]; 4] = [b""; 4];
+            for (i, &p) in argv.iter().take(4).enumerate() { a[i] = sys::cstr_z(p); }
+            wpa::main(&a[..argc.min(4)])
+        }
         _ => {
             sys::write_all(2, b"po: unknown applet\n");
             127

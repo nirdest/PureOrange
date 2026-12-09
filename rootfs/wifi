@@ -5,10 +5,10 @@
 # retries the known network. Serial, not concurrent: one interface, no iw. New credentials live in RAM until P3 storage exists.
 wl=wlan0 req=/run/wifi/req conf=/etc/wpa_supplicant.conf
 log() { read up _ < /proc/uptime; echo "PO-$1 uptime=${up}s" > /dev/kmsg; }
-stop() { killall -q wpa_supplicant udhcpc udhcpd blerecover; [ -n "${hp:-}" ] && kill $hp; hp=; ip addr flush dev $wl; }
+stop() { killall -q wpasta wpa_supplicant udhcpc udhcpd blerecover; [ -n "${hp:-}" ] && kill $hp; hp=; ip addr flush dev $wl; }
 station() {
 	stop; [ -s /run/wifi.conf ] && conf=/run/wifi.conf
-	wpa_supplicant -B -i $wl -D nl80211 -c $conf
+	wpasta $conf &   # Rust; the firmware runs the station handshake (ADR 0033)
 	udhcpc -b -S -T 1 -t 30 -A 1 -i $wl -s /etc/udhcpc.script
 }
 online() { ip -4 addr show dev $wl | grep -q inet; }

@@ -75,6 +75,8 @@ pub unsafe fn cstr<'a>(p: *const u8) -> &'a [u8] {
     while *p.add(n) != 0 { n += 1; }
     core::slice::from_raw_parts(p, n)
 }
+/// a C string including its NUL (for paths passed back to the kernel)
+pub unsafe fn cstr_z<'a>(p: *const u8) -> &'a [u8] { let s = cstr(p); core::slice::from_raw_parts(p, s.len() + 1) }
 pub fn basename(p: &[u8]) -> &[u8] { p.rsplit(|&c| c == b'/').next().unwrap_or(p) }
 
 // sockets
