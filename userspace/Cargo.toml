@@ -14,6 +14,10 @@ sha1 = { version = "0.10", default-features = false }
 # recovery access point (wpaap): EAPOL-Key MIC and PRF, RFC 3394 key wrap of the GTK
 hmac = { version = "0.12", default-features = false }
 aes = { version = "0.8", default-features = false }
+# SSH server (ADR 0033 step 6): curve25519-sha256 key exchange, ssh-ed25519 host and user keys
+x25519-dalek = { version = "2", default-features = false }
+ed25519-dalek = { version = "2", default-features = false }
+sha2 = { version = "0.10", default-features = false }
 
 [profile.release]
 panic = "abort"

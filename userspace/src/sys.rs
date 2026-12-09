@@ -113,13 +113,29 @@ pub fn poll_in(fds: &[i32], timeout_s: Option<u64>) -> isize {
 
 #[no_mangle]
 // volatile stores: LLVM would otherwise turn these loops back into calls to themselves
-unsafe extern "C" fn memcpy(d: *mut u8, s: *const u8, n: usize) -> *mut u8 { let mut i = 0; while i < n { d.add(i).write_volatile(*s.add(i)); i += 1; } d }
+unsafe extern "C" fn memcpy(d: *mut u8, s: *const u8, n: usize) -> *mut u8 {
+    // 8 bytes at a time when both can be aligned alike (no misaligned accesses: the X60 traps them)
+    let mut i = 0;
+    if (d as usize ^ s as usize) & 7 == 0 {
+        while i < n && (d as usize + i) & 7 != 0 { d.add(i).write_volatile(*s.add(i)); i += 1; }
+        while i + 8 <= n { (d.add(i) as *mut u64).write_volatile(*(s.add(i) as *const u64)); i += 8; }
+    }
+    while i < n { d.add(i).write_volatile(*s.add(i)); i += 1; }
+    d
+}
 #[no_mangle]
 unsafe extern "C" fn memmove(d: *mut u8, s: *const u8, n: usize) -> *mut u8 {
     if (d as usize) <= (s as usize) { memcpy(d, s, n) } else { let mut i = n; while i > 0 { i -= 1; d.add(i).write_volatile(*s.add(i)); } d }
 }
 #[no_mangle]
-unsafe extern "C" fn memset(d: *mut u8, c: i32, n: usize) -> *mut u8 { let mut i = 0; while i < n { d.add(i).write_volatile(c as u8); i += 1; } d }
+unsafe extern "C" fn memset(d: *mut u8, c: i32, n: usize) -> *mut u8 {
+    let mut i = 0;
+    while i < n && (d as usize + i) & 7 != 0 { d.add(i).write_volatile(c as u8); i += 1; }
+    let w = (c as u8 as u64) * 0x0101_0101_0101_0101;
+    while i + 8 <= n { (d.add(i) as *mut u64).write_volatile(w); i += 8; }
+    while i < n { d.add(i).write_volatile(c as u8); i += 1; }
+    d
+}
 #[no_mangle]
 unsafe extern "C" fn memcmp(a: *const u8, b: *const u8, n: usize) -> i32 {
     let mut i = 0;

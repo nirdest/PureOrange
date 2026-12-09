@@ -133,3 +133,39 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
   - In the outlier the station authorized at 4.9 s, so the time went into DHCP.
   - `dhcpc` now logs `PO-DHCP offer after discovers=N` and the restarts from REQUEST, to explain the next outlier.
   - In 10 diagnostic boots the outlier did not recur. Every boot received the OFFER after the 6th DISCOVER, about 2 s after authorization; the router seems to check the address before offering it. `PO-NET` came at 7.27–7.88 s.
+
+## Step 6: SSH server `sshd` (2026-12-09)
+- **Before writing it, we checked what it must serve:**
+  - **Uses.** The tools use exec with stdin (binary uploads, `sh -s` heredocs), exit codes, BatchMode, and keepalive (`ServerAliveInterval=5`). They use no `scp`, forwarding or agent.
+  - **Keys.** Every key involved is ed25519: `authorized_keys`, the Mac's identity, and the host key. The host key is dropbear's format (string `ssh-ed25519`, string seed||pub) and is read unchanged, so `board/known_hosts` holds. This was checked against the real key in the container.
+  - **Dependencies.** The new ones are `x25519-dalek`, `ed25519-dalek` and `sha2`, all `default-features = false`. None of them pulls in `getrandom`, libc, std or alloc.
+- **What it does** (`userspace/src/ssh.rs`):
+  - curve25519-sha256 with strict kex, ssh-ed25519, and aes256-gcm@openssh.com using the existing `aes-gcm`.
+  - Public-key auth for root, two-phase with `PK_OK`. A signature must check out under `verify_strict`. `authorized_keys` lines with options are skipped, because we would not enforce them. At most 20 attempts within 30 s.
+  - One session channel: exec, shell and PTY (`/dev/ptmx`), window-change, exit-status, stderr as extended data, and flow control with a 256 KB window. Keepalive and other global requests get `REQUEST_FAILURE`.
+  - One fork per connection, so untrusted bytes are never parsed in the listener; at most 8 connections. Init respawns the listener, at most every 5 s.
+  - Logins are logged as `PO-SSH login root from <ip>`.
+  - **Not supported:** rekey (a client KEXINIT ends the connection), forwarding, agent, password and RSA.
+- **Host interop test:** `tests/ssh-interop.sh` runs `/bin/po` as sshd under qemu-riscv64 against OpenSSH 10.0, with a throwaway host key in dropbear's format. 15 of 15 checks pass:
+  - exit status;
+  - stdout and stderr kept separate;
+  - 5 MB stdin round trip and 5 MB written to a file;
+  - `sh -s`;
+  - keepalive over 6 s;
+  - PTY, PTY exit status, login shell;
+  - concurrent sessions;
+  - refusal of a wrong key, another user, or a wrong host key;
+  - the listener survives.
+- **Measured on the board** (20 MB over Wi-Fi, against dropbear on the same boot):
+
+  | | Rust `sshd` | dropbear |
+  |---|---|---|
+  | Listener RSS | 128 KB | 1032 KB |
+  | Login | 175 ms | 245 ms |
+  | System CPU, download | 3.5 s | 4.5–4.9 s |
+  | System CPU, upload | 8.3–13.6 s | 12.6–14.0 s |
+
+  - Wall-clock time is dominated by Wi-Fi; it varied by 2× between runs.
+  - `memcpy` and `memset` now copy 8 bytes at a time when both pointers can be aligned (the X60 traps misaligned accesses), and channel data is read straight into the outgoing packet.
+- **Rollout:** this release runs the Rust `sshd` on port 22 and keeps dropbear on 2222 as the fallback. The next release removes dropbear.
+- **Size:** `/bin/po` is 112,328 bytes, of which about 54 KB is the ed25519/x25519 code.

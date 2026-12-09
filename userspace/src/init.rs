@@ -84,8 +84,11 @@ pub fn main(envp: &[*const u8]) -> i32 {
     // the SD apps region (ADR 0027) first: services may live there
     wait(spawn(&[b"/bin/apps\0"], env));
     wait(spawn(&[b"/bin/ip\0", b"link\0", b"set\0", b"lo\0", b"up\0"], env));
-    // dropbear needs no address: listen now, reachable as soon as DHCP completes
-    spawn(&[b"/bin/dropbear\0", b"-s\0", b"-r\0", b"/etc/dropbear/dropbear_ed25519_host_key\0"], env);
+    // SSH needs no address: listen now, reachable as soon as DHCP completes. The Rust sshd on 22
+    // (respawned below), dropbear on 2222 as the fallback for one release (ADR 0033 step 6)
+    let mut sshd = spawn(&[b"/bin/sshd\0"], env);
+    let mut sshd_next = 0u64;
+    spawn(&[b"/bin/dropbear\0", b"-s\0", b"-p\0", b"2222\0", b"-r\0", b"/etc/dropbear/dropbear_ed25519_host_key\0"], env);
     // GET /cgi-bin/metrics (M6); CGI runs unprivileged
     spawn(&[b"/bin/httpd\0", b"-p\0", b"9100\0", b"-h\0", b"/www\0", b"-u\0", b"65534:65534\0"], env);
     spawn(&[b"/bin/wifi\0"], env); // station, falling back to the recovery access point (P5)
@@ -106,7 +109,10 @@ pub fn main(envp: &[*const u8]) -> i32 {
             let p = sys!(260, -1isize, &mut st as *mut i32, 1, 0); // wait4(-1, WNOHANG)
             if p <= 0 { break; }
             if p == sh { sh = shell(env); }
+            if p == sshd { sshd = 0; }
         }
+        // a dead sshd comes back, at most every 5 s
+        if sshd <= 0 && now() >= sshd_next { sshd = spawn(&[b"/bin/sshd\0"], env); sshd_next = now() + 5; }
     }
     sys::kmsg(b"PO: auto reboot", b"");
     // the feeder is frozen from here; the apps region is flushed and unmounted before reboot
