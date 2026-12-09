@@ -7,6 +7,8 @@ cd "$(dirname "$0")"
 export CARGO_HOME=${CARGO_HOME:-/work/cargo} SOURCE_DATE_EPOCH=0
 # every build path is remapped: build scripts' OUT_DIR (in the target dir) reaches panic locations
 T=${TARGET:-/work/po-target}
+export RUSTC_WRAPPER=$PWD/rustc-wrap.sh
+rm -rf $T   # always clean: cargo's cache ignores the wrapper and flags it cannot see
 cargo test -q --release --locked 2>&1 | grep -E 'test result|panicked|error' || true
 cargo test -q --release --locked > /dev/null 2>&1
 RUSTFLAGS="-C linker=riscv64-linux-gnu-gcc -C relocation-model=static -C link-arg=-nostartfiles -C link-arg=-nostdlib \

@@ -59,3 +59,9 @@
   - `po.reboot=60` reboots at 60 s;
   - `tests/recovery-ap.sh`, `recovery-ble.sh` and `containers.sh` on slot b.
 - **Size:** `/bin/po` (init + blerecover) is 25.5 KB. The 29-line shell init is gone.
+
+## Cross-host reproducibility (2026-12-09)
+- **v0.10.0 failed the CI byte check.** CI on amd64 built a different `/bin/po` from the maintainer's arm64 build: `.text` differed by 48 bytes.
+- **Cause:** cargo hashes the build host's triple into every crate's `-C metadata`. That hash seeds symbol names, and symbol names steer LTO's function order and inlining.
+- **Fix:** `userspace/rustc-wrap.sh`, a `RUSTC_WRAPPER`, pins `-C metadata` to a constant. `po` is built from a clean target directory every time, because cargo's cache does not see the wrapper.
+- **Result:** arm64 and amd64 hosts give the same bytes (`bcdf47f8…`), and CI prints the userspace binaries' sums on every push.
