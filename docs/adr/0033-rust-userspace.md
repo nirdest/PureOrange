@@ -103,3 +103,9 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
   - **Switch back to station.** After the AP the board re-associates in about 3 s.
 - **Removed.** wpa_supplicant and its build (1.47 MB static); libnl is no longer linked into anything.
 - **Sizes.** `initrd.zst` shrinks from 1,648,128 to 1,261,056 bytes (-23 %). `/bin/po` grows to 50,104 bytes.
+
+## BLE recovery from a phone (2026-12-09, v0.12.0)
+- **Setup.** The Linux phone runs `tests/ble-client.py` under BlueZ: `PHONE=1 tests/recovery-ble.sh`. The recovery key goes to a private tmpfs directory on the phone over stdin and is removed after the run.
+- **Without retries:** 3 of 6 runs passed, strictly alternating. In each failure the phone found the board, but the LE connection timed out, and the board never logged `PO-BLE connected`.
+- **With up to 3 scan-and-connect attempts (as a person would tap again):** 4 of 4 passed. The first attempt timed out in 3 of them; the second attempt always connected, within the same boot.
+- **Conclusion:** the board does not end up in a bad state. The cause of the failed first attempt is still open. It may be Wi-Fi/BT coexistence, since `blerecover` starts while the AP is coming up on the same AP6256. The phone has no `btmon`, so there is no HCI trace yet.
