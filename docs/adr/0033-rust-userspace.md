@@ -129,3 +129,7 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
 - **Regression caught by the v0.13.0 soak:** `net_s` went from 7.45 s to 10.4 s. The station authorized at 5.4 s, but `PO-NET` came only at 10.9 s.
   - **Cause:** `dhcpc` took a fresh xid for every retransmit and backed off 2, 4, 4 s. The first DISCOVERs go out before association and are lost, and a reply slower than the retry interval no longer matched the current xid.
   - **Fix (v0.13.1):** one xid per exchange and a retry every 1 s, as `udhcpc -T 1` does. `PO-NET` is back at 8.07 s, with authorized at 5.41 s.
+- **v0.13.1 soak:** median `net_s` 7.44 s, with one outlier at 16.03 s.
+  - In the outlier the station authorized at 4.9 s, so the time went into DHCP.
+  - `dhcpc` now logs `PO-DHCP offer after discovers=N` and the restarts from REQUEST, to explain the next outlier.
+  - In 10 diagnostic boots the outlier did not recur. Every boot received the OFFER after the 6th DISCOVER, about 2 s after authorization; the router seems to check the address before offering it. `PO-NET` came at 7.27–7.88 s.

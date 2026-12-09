@@ -307,7 +307,7 @@ mod run {
                     3 if tries * 10 >= lease.secs as u32 / 2 => { // lease ran out: drop the address, start over
                         addr(rtfd, 21, ifi, cur, 32); cur = [0; 4]; st = 0; tries = 0;
                     }
-                    1 if tries >= 4 => { st = 0; tries = 0; }
+                    1 if tries >= 4 => { sys::kmsg(b"PO-DHCP ", b"no ack, discover again"); st = 0; tries = 0; }
                     _ => {}
                 }
                 // one xid per exchange, kept across retransmits: a reply slower than the retry interval
@@ -333,7 +333,11 @@ mod run {
             if n <= 0 { continue; }
             let Some(l) = udp_to(&r[..n as usize], 68).and_then(|p| parse(p, xid, &mac)) else { continue };
             match (st, l.ty) {
-                (0, OFFER) if l.server != [0; 4] => { lease = l; st = 1; tries = 0; due = 0; }
+                (0, OFFER) if l.server != [0; 4] => {
+                    let d = [b'0' + (tries / 10 % 10) as u8, b'0' + (tries % 10) as u8];
+                    sys::kmsg(b"PO-DHCP offer after discovers=", &d);
+                    lease = l; st = 1; tries = 0; due = 0;
+                }
                 (1 | 3, ACK) => {
                     let server = lease.server;
                     lease = l;
