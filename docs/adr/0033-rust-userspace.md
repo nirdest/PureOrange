@@ -65,3 +65,9 @@
 - **Cause:** cargo hashes the build host's triple into every crate's `-C metadata`. That hash seeds symbol names, and symbol names steer LTO's function order and inlining.
 - **Fix:** `userspace/rustc-wrap.sh`, a `RUSTC_WRAPPER`, pins `-C metadata` to a constant. `po` is built from a clean target directory every time, because cargo's cache does not see the wrapper.
 - **Result:** arm64 and amd64 hosts give the same bytes (`bcdf47f8…`), and CI prints the userspace binaries' sums on every push.
+
+## Step 5 probe: what the radio firmware offloads (2026-12-09, `wificaps` on the board)
+The `po wificaps` applet reads nl80211's extended feature bitmap over generic netlink (`userspace/src/nl.rs`). The AP6256 firmware reports:
+- **`4WAY_HANDSHAKE_STA_PSK` yes and `4WAY_HANDSHAKE_STA_1X` yes.** In station mode the firmware runs the WPA2 handshake itself. The Rust station supplicant therefore only derives the PMK (PBKDF2-HMAC-SHA1(passphrase, SSID, 4096)), sends one nl80211 CONNECT carrying it, and waits for `PORT_AUTHORIZED`.
+- **`4WAY_HANDSHAKE_AP_PSK` no, and no SAE offload.** For the recovery access point, the authenticator side of the 4-way handshake (EAPOL-Key, PTK/GTK, AES key wrap) must run in userspace, as wpa_supplicant does today.
+- **Plan:** 5a is the station supplicant, which removes wpa_supplicant from normal boots. 5b is the AP authenticator, after which wpa_supplicant goes away.

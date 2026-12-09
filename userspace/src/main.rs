@@ -6,6 +6,8 @@
 
 mod ble;
 mod init;
+mod nl;
+mod wificaps;
 #[cfg(not(test))]
 mod sys;
 
@@ -27,6 +29,7 @@ unsafe extern "C" fn po_main(sp: *const usize) -> ! {
     let rc = match name {
         b"init" => init::main(envp),
         b"blerecover" => ble::main(),
+        b"wificaps" => wificaps::main(),
         _ => {
             sys::write_all(2, b"po: unknown applet\n");
             127
