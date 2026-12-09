@@ -4,7 +4,7 @@
 # usage: tests/recovery-ble.sh [slot]   (PYTHON: an interpreter with bleak + cryptography; PHONE=1: run the client on the phone)
 set -eu
 cd "$(dirname "$0")/.."
-F='killall udhcpc; ip addr flush dev wlan0; sleep 95; measure 5; reboot -f'   # F must end within uart.py's 120 s wait for the reboot
+F='killall dhcpc; ip addr flush dev wlan0; sleep 95; measure 5; reboot -f'   # F must end within uart.py's 120 s wait for the reboot
 PO_SLOT=${1:-} PO_ARGS=po.reboot=200 PO_FINAL="$F" tools/po boot recovery-ble >/dev/null 2>&1 &
 sleep 60   # boot, then 60 s offline before recovery mode opens
 if [ -n "${PHONE:-}" ]; then   # the client on the phone (PO_PHONE in local.env, venv ~/.po-ble with bleak + cryptography)

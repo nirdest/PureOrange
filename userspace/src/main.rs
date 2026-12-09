@@ -5,6 +5,7 @@
 #![cfg_attr(not(test), no_main)]
 
 mod ble;
+mod dhcp;
 mod init;
 mod nl;
 mod wificaps;
@@ -32,6 +33,12 @@ unsafe extern "C" fn po_main(sp: *const usize) -> ! {
         b"init" => init::main(envp),
         b"blerecover" => ble::main(),
         b"wificaps" => wificaps::main(),
+        b"dhcpd" => dhcp::server_main(),
+        b"dhcpc" => {
+            let mut a: [&[u8]; 2] = [b""; 2];
+            for (i, &p) in argv.iter().take(2).enumerate() { a[i] = sys::cstr_z(p); }
+            dhcp::main(&a[..argc.min(2)])
+        }
         b"wpaap" => {
             let mut a: [&[u8]; 2] = [b""; 2];
             for (i, &p) in argv.iter().take(2).enumerate() { a[i] = sys::cstr_z(p); }

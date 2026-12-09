@@ -113,3 +113,16 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
   - **B, recovery AP up (`wpaap`):** 0 of 5 failed, so steady Wi-Fi and BT coexistence is fine.
   - **C, phone idle 200 s while the board kept running:** run 1 failed again, runs 2 and 3 succeeded.
   - The first LE connect after the phone has been idle times out, whatever the board's state. The client's retry is the right fix: an app or a person taps again.
+
+## Step 3a: DHCP client and server `dhcpc`, `dhcpd` (2026-12-09)
+- **`dhcpc`** (`userspace/src/dhcp.rs`) replaces busybox `udhcpc` and `rootfs/udhcpc.script`.
+  - DISCOVER, OFFER, REQUEST and ACK go over `AF_PACKET` with the broadcast flag set, because there is no address yet.
+  - The lease is applied with rtnetlink: address, default route and `resolv.conf`, written then renamed.
+  - It renews at half the lease (ciaddr, every 10 s). When the lease runs out it drops the address and starts over; on a NAK it also starts over.
+  - `PO-NET ip=… uptime=…s` is unchanged.
+  - Measured: 72 KB RSS. Internet works through the new route and DNS.
+- **`dhcpd`** replaces `udhcpd` and its config on the recovery AP. It serves 192.168.4.10..20 by MAC (/24, lease 1 h, no router or DNS) and refuses requests for an address it did not offer. The client unit test reads its replies.
+- **Busybox applets removed:** `udhcpc`, `udhcpd` and `wget`. `wget` segfaulted on the board even with an IP literal (static glibc), and nothing on the board uses it; `ts` gives `ntpd` IP literals.
+- **Renewal is not yet tested on hardware.** The home router's lease is long, so it has not run.
+- **Gates:** `recovery-ap-phone` (the phone gets 192.168.4.10 from `dhcpd`), `recovery-ap`, `recovery-ble` from the phone, and `containers` pass. Boot to `PO-NET` is unchanged at 8.5 s from kernel start.
+- **Sizes:** `/bin/po` is 58,296 bytes; `initrd.zst` is 1,250,304 bytes.

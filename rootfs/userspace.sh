@@ -56,7 +56,7 @@ if [ ! -x $RV/busybox ]; then
 		XARGS GREP EGREP AWK SED VI LESS HEXDUMP \
 		PS FREE KILL KILLALL PIDOF TOP DMESG MOUNT FEATURE_MOUNT_FLAGS UMOUNT LOSETUP CHROOT CHPST MKNOD UNSHARE TAR FEATURE_TAR_CREATE FEATURE_TAR_LONG_OPTIONS FEATURE_TAR_GNU_EXTENSIONS HALT POWEROFF REBOOT WATCHDOG \
 		IP FEATURE_IP_ADDRESS FEATURE_IP_LINK FEATURE_IP_ROUTE FEATURE_IP_RULE HTTPD FEATURE_HTTPD_CGI \
-		FEATURE_HTTPD_SETUID FEATURE_HTTPD_BASIC_AUTH UDHCPC UDHCPD WGET NC PING NETSTAT NTPD; do echo "CONFIG_$c=y"; done > $S/bb.frag
+		FEATURE_HTTPD_SETUID FEATURE_HTTPD_BASIC_AUTH NC PING NETSTAT NTPD; do echo "CONFIG_$c=y"; done > $S/bb.frag
 	# busybox's allnoconfig ignores KCONFIG_ALLCONFIG: turn the list on, take defaults for the
 	# options that appear, then turn off every option not listed ("select" restores what's needed)
 	# (kconfig keeps the first value it reads for a symbol, so drop the "is not set" lines first)

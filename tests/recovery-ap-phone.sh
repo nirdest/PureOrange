@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 set -a; . ./local.env; set +a
-F='killall udhcpc; ip addr flush dev wlan0; sleep 220; measure 5; reboot -f'
+F='killall dhcpc; ip addr flush dev wlan0; sleep 220; measure 5; reboot -f'
 PO_WAIT=330 PO_SLOT=${1:-} PO_ARGS=po.reboot=400 PO_FINAL="$F" tools/po boot recovery-ap-phone >/dev/null 2>&1 &
 # join SSID with the passphrase on stdin; prints the address and page title; restores the phone's network
 join() {
