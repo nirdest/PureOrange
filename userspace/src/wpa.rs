@@ -135,7 +135,7 @@ mod run {
             let mut authorized = false;
             loop {
                 let w = sys::poll_in(&[ev, sig], Some(if authorized { 3600 } else { 20 }));
-                if w & 2 != 0 { disconnect(cmd, fam, ifi); log(b"stopped"); return 0; }
+                if w & 2 != 0 { disconnect(cmd, fam, ifi); nl::run::flush_ipv4(ifi); log(b"stopped"); return 0; }
                 if w <= 0 { if authorized { continue; } log(b"timeout"); disconnect(cmd, fam, ifi); continue 'outer; }
                 let n = sys::read(ev, &mut b);
                 if n <= 0 { continue; }
@@ -158,6 +158,7 @@ mod run {
                             let mut m = *b"disconnected reason=00000 by=us";
                             for (i, d) in [10000u16, 1000, 100, 10, 1].iter().enumerate() { m[20 + i] = b'0' + (reason / d % 10) as u8; }
                             if by_ap { m[29..31].copy_from_slice(b"ap"); }
+                            nl::run::flush_ipv4(ifi); // dhcpc sees it go and asks again
                             log(&m); sys::sleep(2); continue 'outer;
                         }
                         _ => {}

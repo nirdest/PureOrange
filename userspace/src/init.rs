@@ -84,6 +84,16 @@ pub fn main(envp: &[*const u8]) -> i32 {
     // the SD apps region (ADR 0027) first: services may live there
     wait(spawn(&[b"/bin/apps\0"], env));
     wait(spawn(&[b"/bin/ip\0", b"link\0", b"set\0", b"lo\0", b"up\0"], env));
+    // Ethernet, if cabled, is the fallback path (metric 100; Wi-Fi stays the uplink). Routes of a
+    // link without carrier are skipped, so a dropped Wi-Fi with a live lease does not black-hole
+    let f = sys::open(b"/proc/sys/net/ipv4/conf/all/ignore_routes_with_linkdown\0", sys::O_WRONLY | sys::O_CLOEXEC, 0);
+    if f >= 0 { sys::write_all(f, b"1"); sys::close(f); }
+    let e = sys::open(b"/sys/class/net/eth0\0", sys::O_RDONLY | sys::O_CLOEXEC, 0);
+    if e >= 0 {
+        sys::close(e);
+        wait(spawn(&[b"/bin/ip\0", b"link\0", b"set\0", b"eth0\0", b"up\0"], env));
+        spawn(&[b"/bin/dhcpc\0", b"eth0\0", b"100\0"], env);
+    }
     // SSH needs no address: listen now, reachable as soon as DHCP completes (respawned below)
     let mut sshd = spawn(&[b"/bin/sshd\0"], env);
     let mut sshd_next = 0u64;

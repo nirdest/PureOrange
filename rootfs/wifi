@@ -5,13 +5,14 @@
 # retries the known network. Serial, not concurrent: one interface, no iw. New credentials live in RAM until P3 storage exists.
 wl=wlan0 req=/run/wifi/req conf=/etc/wpa_supplicant.conf
 log() { read up _ < /proc/uptime; echo "PO-$1 uptime=${up}s" > /dev/kmsg; }
-stop() { killall -q wpasta wpaap dhcpc dhcpd blerecover; [ -n "${hp:-}" ] && kill $hp; hp=
+# dhcpc by pid: the Ethernet one (init, eth0) keeps running
+stop() { killall -q wpasta wpaap dhcpd blerecover; [ -n "${hp:-}" ] && kill $hp; hp=; [ -n "${dp:-}" ] && kill $dp; dp=
 	# wpaap stops the AP and switches wlan0 back to station on SIGTERM; wpasta does the switch too
 	for i in 1 2 3 4 5 6 7 8 9 10; do pidof wpaap > /dev/null || break; sleep 0.2; done; ip addr flush dev $wl; }
 station() {
 	stop; [ -s /run/wifi.conf ] && conf=/run/wifi.conf
 	wpasta $conf &   # Rust; the firmware runs the station handshake (ADR 0033)
-	dhcpc $wl &   # Rust DHCP client (ADR 0033)
+	dhcpc $wl & dp=$!   # Rust DHCP client (ADR 0033)
 }
 online() { ip -4 addr show dev $wl | grep -q inet; }
 # root re-checks what the unprivileged CGI wrote, and writes the config itself

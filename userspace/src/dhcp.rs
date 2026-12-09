@@ -94,6 +94,28 @@ pub fn opt(p: &[u8], t: u8) -> Option<&[u8]> {
     None
 }
 
+/// an RTM_DELADDR notification for `ip` on interface `ifi` among these netlink messages
+pub fn lost(m: &[u8], ifi: i32, ip: [u8; 4]) -> bool {
+    let mut o = 0;
+    while o + 24 <= m.len() {
+        let len = u32::from_le_bytes([m[o], m[o + 1], m[o + 2], m[o + 3]]) as usize;
+        if len < 24 || o + len > m.len() { return false; }
+        let ty = u16::from_le_bytes([m[o + 4], m[o + 5]]);
+        let idx = i32::from_le_bytes([m[o + 20], m[o + 21], m[o + 22], m[o + 23]]);
+        if ty == 21 && idx == ifi {
+            let mut a = o + 24;
+            while a + 4 <= o + len {
+                let (al, at) = (u16::from_le_bytes([m[a], m[a + 1]]) as usize, u16::from_le_bytes([m[a + 2], m[a + 3]]));
+                if al < 4 || a + al > o + len { break; }
+                if at == 2 && al == 8 && m[a + 4..a + 8] == ip { return true; } // IFA_LOCAL
+                a += (al + 3) & !3;
+            }
+        }
+        o += (len + 3) & !3;
+    }
+    false
+}
+
 /// the recovery AP's server (replaces udhcpd): 192.168.4.10..20 by MAC, mask /24, no router or DNS.
 /// A request in, the reply (OFFER, ACK or NAK) built in `out`: (length, client MAC)
 pub const SERVER: [u8; 4] = [192, 168, 4, 1];
@@ -149,6 +171,24 @@ mod tests {
         assert_eq!((l.ty, l.ip, l.prefix, l.router, l.ndns, l.dns[1], l.secs), (ACK, [192, 168, 1, 8], 24, [192, 168, 1, 1], 2, [8, 8, 8, 8], 3600));
         assert!(parse(udp_to(&r[..f], 68).unwrap(), 8, &MAC).is_none()); // other xid
     }
+    #[test]
+    fn deladdr() {
+        // RTM_DELADDR for 192.168.1.8 on ifindex 3: header, ifaddrmsg, IFA_ADDRESS, IFA_LOCAL
+        let mut m = [0u8; 40];
+        m[..4].copy_from_slice(&40u32.to_le_bytes());
+        m[4] = 21;
+        m[16] = 2; m[17] = 24;
+        m[20..24].copy_from_slice(&3i32.to_le_bytes());
+        m[24..32].copy_from_slice(&[8, 0, 1, 0, 192, 168, 1, 8]);
+        m[32..40].copy_from_slice(&[8, 0, 2, 0, 192, 168, 1, 8]);
+        assert!(lost(&m, 3, [192, 168, 1, 8]));
+        assert!(!lost(&m, 4, [192, 168, 1, 8]));
+        assert!(!lost(&m, 3, [192, 168, 1, 9]));
+        m[4] = 20; // RTM_NEWADDR
+        assert!(!lost(&m, 3, [192, 168, 1, 8]));
+        assert!(!lost(&m[..30], 3, [192, 168, 1, 8])); // truncated
+    }
+
     #[test]
     fn hostile() {
         let mut b = [0u8; 600];
@@ -206,13 +246,14 @@ mod run {
         if ty == 20 { rt(fd, ty, NEW, &m, &[(2, &ip), (1, &ip)]) } else { rt(fd, ty, 1 | 4, &m, &[(2, &ip)]) }
     }
 
-    fn apply(fd: i32, ifi: i32, l: &Lease, old: &mut [u8; 4]) {
+    fn apply(fd: i32, ifi: i32, l: &Lease, old: &mut [u8; 4], metric: u32) {
         if *old != [0; 4] && *old != l.ip { addr(fd, 21, ifi, *old, 32); } // RTM_DELADDR
         addr(fd, 20, ifi, l.ip, l.prefix);
         *old = l.ip;
         if l.router != [0; 4] {
             // rtmsg: AF_INET, dst 0/0, main table, boot protocol, universe, unicast
-            rt(fd, 24, NEW, &[2, 0, 0, 0, 254, 3, 0, 1, 0, 0, 0, 0], &[(5, &l.router), (4, &ifi.to_le_bytes())]);
+            // RTA_PRIORITY: Wi-Fi (metric 0) stays the uplink; a cabled port is the fallback
+            rt(fd, 24, NEW, &[2, 0, 0, 0, 254, 3, 0, 1, 0, 0, 0, 0], &[(5, &l.router), (4, &ifi.to_le_bytes()), (6, &metric.to_le_bytes())]);
         }
         let mut r = [0u8; 128];
         let mut n = 0;
@@ -279,6 +320,7 @@ mod run {
 
     pub fn main(argv: &[&[u8]]) -> i32 {
         let ifname = argv.get(1).map_or(&b"wlan0"[..], |a| &a[..a.len() - 1]);
+        let metric = argv.get(2).map_or(0, |a| sys::num(a)); // argv[2]: default route metric
         let ifi = nl::run::ifindex(ifname);
         let mut mac = [0u8; 6];
         {
@@ -298,6 +340,13 @@ mod run {
         sys::bind(pkt, &sa);
         let rtfd = sys::socket(16, sys::SOCK_RAW | sys::SOCK_CLOEXEC, 0); // NETLINK_ROUTE
         let sig = sys::signalfd(&[sys::SIGTERM, sys::SIGINT]);
+        // address events (RTMGRP_IPV4_IFADDR): wpasta drops the address when the station loses its
+        // access point; a separate socket, so request()'s ACK reads never see a notification
+        let evfd = sys::socket(16, sys::SOCK_RAW | sys::SOCK_CLOEXEC | 0o4000, 0); // + SOCK_NONBLOCK
+        let mut snl = [0u8; 12];
+        snl[0] = 16; // AF_NETLINK
+        snl[8] = 0x10;
+        sys::bind(evfd, &snl);
         if ifi <= 0 || pkt < 0 || rtfd < 0 { sys::kmsg(b"PO-DHCP ", b"no interface"); return 1; }
         let (mut b, mut r) = ([0u8; 600], [0u8; 2048]);
         let mut cur = [0u8; 4];
@@ -332,8 +381,18 @@ mod run {
                 wait = if st == 3 { 10 } else { 1 };
                 due = now + wait;
             }
-            let w = sys::poll_in(&[pkt, sig], Some(due.saturating_sub(sys::now()).max(1)));
+            let w = sys::poll_in(&[pkt, sig, evfd], Some(due.saturating_sub(sys::now()).max(1)));
             if w > 0 && w & 2 != 0 { return 0; }
+            if w > 0 && w & 4 != 0 {
+                let mut e = [0u8; 2048];
+                let n = sys::read(evfd, &mut e);
+                // our bound address deleted by someone else (not us: we zero cur first): start over now
+                if n > 0 && (st == 2 || st == 3) && cur != [0; 4] && lost(&e[..n as usize], ifi, cur) {
+                    sys::kmsg(b"PO-DHCP ", b"address dropped, discover again");
+                    cur = [0; 4]; st = 0; tries = 0; due = 0;
+                }
+                if w & 1 == 0 { continue; }
+            }
             if w <= 0 || w & 1 == 0 { continue; }
             let n = sys!(207, pkt, r.as_mut_ptr(), r.len(), 0x40, 0, 0);
             if n <= 0 { continue; }
@@ -348,7 +407,7 @@ mod run {
                     let server = lease.server;
                     lease = l;
                     if lease.server == [0; 4] { lease.server = server; }
-                    apply(rtfd, ifi, &lease, &mut cur);
+                    apply(rtfd, ifi, &lease, &mut cur, metric);
                     st = 2; tries = 0;
                     due = sys::now() + (lease.secs as u64 / 2).max(30);
                 }

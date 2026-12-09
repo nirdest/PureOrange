@@ -45,9 +45,9 @@ unsafe extern "C" fn po_main(sp: *const usize) -> ! {
             ssh::main(&a[..argc.min(4)])
         }
         b"dhcpc" => {
-            let mut a: [&[u8]; 2] = [b""; 2];
-            for (i, &p) in argv.iter().take(2).enumerate() { a[i] = sys::cstr_z(p); }
-            dhcp::main(&a[..argc.min(2)])
+            let mut a: [&[u8]; 3] = [b""; 3];
+            for (i, &p) in argv.iter().take(3).enumerate() { a[i] = sys::cstr_z(p); }
+            dhcp::main(&a[..argc.min(3)])
         }
         b"wpaap" => {
             let mut a: [&[u8]; 2] = [b""; 2];

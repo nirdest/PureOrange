@@ -143,6 +143,23 @@ pub mod run {
 
 
     /// NL80211_CMD_SET_INTERFACE: 2 = station, 3 = access point
+    /// drop every IPv4 address of an interface (and with them its routes): a station that lost its
+    /// access point must not keep a live-looking address. The firmware leaves carrier up, so the
+    /// kernel would go on routing into the dead link, and rootfs/wifi would think it is online
+    pub fn flush_ipv4(ifi: i32) {
+        let fd = sys::socket(16, sys::SOCK_RAW | sys::SOCK_CLOEXEC, 0); // NETLINK_ROUTE
+        if fd < 0 { return; }
+        for _ in 0..8 {
+            // RTM_DELADDR with no address attribute deletes the interface's first IPv4 address
+            let mut b = [0u8; 24];
+            b[4..8].copy_from_slice(&[21, 0, 5, 0]); // RTM_DELADDR, REQUEST|ACK
+            b[16] = 2; // AF_INET
+            b[20..24].copy_from_slice(&ifi.to_le_bytes());
+            if request(fd, done(&mut b, 24)) != 0 { break; }
+        }
+        sys::close(fd);
+    }
+
     pub fn set_iftype(fd: i32, fam: u16, ifi: i32, t: u32) -> i32 {
         let mut b = [0u8; 64];
         let mut l = genl(&mut b, fam, NLM_F_REQUEST | 4, 6);
