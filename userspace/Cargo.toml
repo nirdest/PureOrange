@@ -11,6 +11,9 @@ aes-gcm = { version = "0.10", default-features = false, features = ["aes"] }
 # WPA2 PMK = PBKDF2-HMAC-SHA1(passphrase, SSID, 4096)
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha1 = { version = "0.10", default-features = false }
+# recovery access point (wpaap): EAPOL-Key MIC and PRF, RFC 3394 key wrap of the GTK
+hmac = { version = "0.12", default-features = false }
+aes = { version = "0.8", default-features = false }
 
 [profile.release]
 panic = "abort"

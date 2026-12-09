@@ -5,7 +5,9 @@
 # retries the known network. Serial, not concurrent: one interface, no iw. New credentials live in RAM until P3 storage exists.
 wl=wlan0 req=/run/wifi/req conf=/etc/wpa_supplicant.conf
 log() { read up _ < /proc/uptime; echo "PO-$1 uptime=${up}s" > /dev/kmsg; }
-stop() { killall -q wpasta wpa_supplicant udhcpc udhcpd blerecover; [ -n "${hp:-}" ] && kill $hp; hp=; ip addr flush dev $wl; }
+stop() { killall -q wpasta wpaap udhcpc udhcpd blerecover; [ -n "${hp:-}" ] && kill $hp; hp=
+	# wpaap stops the AP and switches wlan0 back to station on SIGTERM; wpasta does the switch too
+	for i in 1 2 3 4 5 6 7 8 9 10; do pidof wpaap > /dev/null || break; sleep 0.2; done; ip addr flush dev $wl; }
 station() {
 	stop; [ -s /run/wifi.conf ] && conf=/run/wifi.conf
 	wpasta $conf &   # Rust; the firmware runs the station handshake (ADR 0033)
@@ -25,9 +27,7 @@ take() {
 }
 ap() {
 	stop; ip addr add 192.168.4.1/24 dev $wl
-	printf 'network={\n\tssid="PureOrange"\n\tmode=2\n\tfrequency=2437\n\tkey_mgmt=WPA-PSK\n\tproto=RSN\n\tpairwise=CCMP\n\tgroup=CCMP\n\tpsk=%s\n}\n' \
-		"$(cat /etc/ap.psk)" > /run/ap.conf
-	wpa_supplicant -B -i $wl -D nl80211 -c /run/ap.conf
+	wpaap /etc/ap.psk &   # Rust WPA2 authenticator; the firmware does not run the AP handshake (ADR 0033)
 	udhcpd /etc/udhcpd.conf
 	httpd -f -p 192.168.4.1:80 -h /www-ap -u 65534:65534 & hp=$!
 	blerecover &   # same hand-off over Bluetooth LE, only while offline (ADR 0023)

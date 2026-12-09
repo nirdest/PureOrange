@@ -81,3 +81,25 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
   - boot to `PO-NET` unchanged at about 8.6 s from kernel start, dominated by firmware load and DHCP;
   - `/bin/po` is 37,824 bytes and `initrd.zst` is 1,648,128 bytes.
 - **Gates:** `recovery-ap`, `recovery-ble` and `containers` pass on slot a. After new credentials for a network that doesn't exist, `wpasta` gets `connect refused` and falls back to the provisioned network (associated, authorized, `PO-NET`).
+
+## Step 5b: recovery access point authenticator `wpaap`; wpa_supplicant removed (2026-12-09)
+- **First test with a real client.** Until now the recovery AP had never been joined by a real client. `recovery-ap.sh` posts to the board's own page, and the bench Mac has only Wi-Fi, so it cannot leave its network. The owner attached a Linux phone (NetworkManager) over USB networking, so the phone's Wi-Fi is free to switch.
+  - The phone first joined the wpa_supplicant AP with a throwaway passphrase: 9 s, DHCP, the page loaded.
+  - That run's `-ddd -K` log is the reference: the nl80211 sequence, beacon head and tail, key_info values, and a real handshake. It now serves as the unit-test vector in `wpaap.rs` (passphrase `testtest123`, not a secret).
+- **What `wpaap` does** (`userspace/src/wpaap.rs`):
+  - **Setup.** Sets the interface to AP and sends START_AP with the same beacon as wpa_supplicant, plus SOCKET_OWNER. Installs a random GTK as default key 1.
+  - **Per station** (from the `mlme` NEW_STATION event):
+    - Sends EAPOL-Key 1/4 over an `AF_PACKET` socket.
+    - Checks 2/4 in this order: MIC under the PTK first, then the replay counter, then the RSN IE against the one in the association request.
+    - Sends 3/4: RSN IE and GTK KDE, AES-key-wrapped (RFC 3394 over the `aes` crate).
+    - On 4/4, installs the pairwise key once and authorizes the station.
+    - Retransmits 1/4 and 3/4 every 1 s; after 4 tries the station is deauthenticated.
+  - **On SIGTERM.** Stops the AP and switches the interface back to station. `wpasta` also switches to station on start, so a crashed AP cannot leave the station refused.
+  - **Scope cuts.** No GTK rekey, PMKSA cache, PMF or 802.11r, and at most 4 stations.
+- **Tests.**
+  - **Host.** PTK, MIC and the full 1/4..4/4 exchange against the phone's frames; RFC 3394 4.1; truncated, oversized and forged frames.
+  - **Hardware** (`tests/recovery-ap-phone.sh`, new gate): the phone is refused with a wrong passphrase. With the recovery passphrase it gets an address and the page. The board logs `PO-WPA ap client joined`.
+  - **Other gates.** `recovery-ap` and `containers` pass. `recovery-ble` passes, though the first attempt failed on the Mac side: the board advertised and accepted the connection, but the Mac client sent nothing.
+  - **Switch back to station.** After the AP the board re-associates in about 3 s.
+- **Removed.** wpa_supplicant and its build (1.47 MB static); libnl is no longer linked into anything.
+- **Sizes.** `initrd.zst` shrinks from 1,648,128 to 1,261,056 bytes (-23 %). `/bin/po` grows to 50,104 bytes.

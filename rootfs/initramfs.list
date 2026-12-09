@@ -10,6 +10,7 @@ file /bin/busybox ${PO_BUSYBOX} 0755 0 0
 file /bin/po /work/rv/po 0755 0 0
 slink /bin/blerecover po 0777 0 0
 slink /bin/wpasta po 0777 0 0
+slink /bin/wpaap po 0777 0 0
 slink /bin/wificaps po 0777 0 0
 slink /init /bin/po 0777 0 0
 file /bin/measure ${PO_SRC}/rootfs/measure 0755 0 0
@@ -39,5 +40,4 @@ file /etc/udhcpc.script ${PO_SRC}/rootfs/udhcpc.script 0755 0 0
 dir /etc/dropbear 0700 0 0
 dir /root 0700 0 0
 dir /root/.ssh 0700 0 0
-file /bin/wpa_supplicant /work/rv/wpa_supplicant 0755 0 0
 file /bin/dropbear /work/rv/dropbear 0755 0 0

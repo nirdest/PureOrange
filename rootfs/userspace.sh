@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the static riscv64 userspace: busybox (only the applets below), wpa_supplicant (WPA2)
+# Build the static riscv64 userspace: busybox (only the applets below)
 # and dropbear (SSH), from Debian sources pinned by the container snapshot (/opt/src).
 # Called by build.sh; outputs in /work/rv.
 set -eu
@@ -12,25 +12,6 @@ GC="-Os -ffunction-sections -fdata-sections"
 # toolchain or static libc invalidates them
 key=$( { ls /opt/src; git -C /opt/ts rev-parse HEAD; cat "$0"; $CC --version; dpkg-query -W libc6-dev-riscv64-cross; } | sha256sum)
 [ "$(cat $RV/.key 2>/dev/null)" = "$key" ] || rm -f $RV/* $RV/.sources
-
-# wpa_supplicant: nl80211 (static libnl from /opt/rv), AP mode for the recovery access
-# point, internal crypto (no OpenSSL), WPA-PSK only.
-if [ ! -x $RV/wpa_supplicant ]; then
-	rm -rf $S/wpa && mkdir -p $S/wpa && tar -xJf /opt/src/wpa_*.orig.tar.xz -C $S/wpa --strip-components=1
-	cat > $S/wpa/wpa_supplicant/.config <<-EOF
-	CONFIG_DRIVER_NL80211=y
-	CONFIG_LIBNL32=y
-	CONFIG_AP=y
-	CONFIG_TLS=internal
-	CONFIG_INTERNAL_LIBTOMMATH=y
-	CONFIG_NO_CONFIG_WRITE=y
-	CONFIG_NO_CONFIG_BLOBS=y
-	CONFIG_BACKEND=file
-	EOF
-	CFLAGS="$GC -I/opt/rv/usr/include/libnl3" LDFLAGS="-static -Wl,--gc-sections -L/opt/rv/usr/lib/riscv64-linux-gnu" \
-		make -s -C $S/wpa/wpa_supplicant -j"$(nproc)" CC=$CC PKG_CONFIG=true wpa_supplicant
-	riscv64-linux-gnu-strip -o $RV/wpa_supplicant $S/wpa/wpa_supplicant/wpa_supplicant
-fi
 
 # dropbear: server only, key auth only (also enforced with -s), no zlib/utmp/lastlog.
 if [ ! -x $RV/dropbear ]; then

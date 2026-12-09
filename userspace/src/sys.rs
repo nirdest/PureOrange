@@ -41,6 +41,8 @@ pub fn getrandom(b: &mut [u8]) {
         if n > 0 { d += n as usize; }
     }
 }
+/// CLOCK_MONOTONIC, seconds
+pub fn now() -> u64 { let mut t = [0u64; 2]; sys!(113, 1, t.as_mut_ptr()); t[0] }
 pub fn sleep(s: u64) { let ts = [s, 0u64]; sys!(101, ts.as_ptr(), 0); }
 
 /// read a whole small file (path NUL-terminated) into b; length or negative errno

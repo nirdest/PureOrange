@@ -72,7 +72,7 @@ mod tests {
 #[cfg(not(test))]
 pub mod run {
     use super::*;
-    use crate::sys;
+    use crate::sys::{self, sys};
 
     /// a NETLINK_GENERIC socket and the nl80211 family id
     pub fn nl80211() -> Option<(i32, u16)> {
@@ -91,5 +91,63 @@ pub mod run {
             }
         }
         None
+    }
+
+    pub fn ifindex(name: &[u8]) -> i32 {
+        let fd = sys::socket(2, 2 | sys::SOCK_CLOEXEC, 0); // AF_INET, SOCK_DGRAM
+        let mut ifr = [0u8; 40];
+        ifr[..name.len()].copy_from_slice(name);
+        sys!(29, fd, 0x8933, ifr.as_mut_ptr()); // SIOCGIFINDEX
+        sys::close(fd);
+        i32::from_le_bytes([ifr[16], ifr[17], ifr[18], ifr[19]])
+    }
+
+    /// the nl80211 "mlme" multicast group: connect, disconnect, port authorized
+    pub fn join_mlme(fd: i32) -> bool {
+        let mut b = [0u8; 4096];
+        let mut l = genl(&mut b, 0x10, NLM_F_REQUEST, 3);
+        attr(&mut b, &mut l, 2, b"nl80211\0");
+        sys::write(fd, done(&mut b, l));
+        let n = sys::read(fd, &mut b);
+        if n <= 0 { return false; }
+        for (_, p) in Msgs(&b[..n as usize]) {
+            if p.len() < 4 { continue; }
+            for (t, v) in Attrs(&p[4..]) {
+                if t != 7 { continue; } // CTRL_ATTR_MCAST_GROUPS
+                for (_, g) in Attrs(v) {
+                    let (mut name, mut id) = (&[][..], 0u32);
+                    for (k, x) in Attrs(g) {
+                        if k == 1 { name = x; }
+                        if k == 2 && x.len() >= 4 { id = u32::from_le_bytes([x[0], x[1], x[2], x[3]]); }
+                    }
+                    if name == b"mlme\0" {
+                        return sys!(208, fd, 270, 1, &id as *const u32, 4) == 0; // NETLINK_ADD_MEMBERSHIP
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// a request that wants an ack; 0 or -errno
+    pub fn request(fd: i32, m: &[u8]) -> i32 {
+        sys::write(fd, m);
+        let mut b = [0u8; 1024];
+        let n = sys::read(fd, &mut b);
+        if n <= 0 { return -5; }
+        for (ty, p) in Msgs(&b[..n as usize]) {
+            if ty == NLMSG_ERROR && p.len() >= 4 { return i32::from_le_bytes([p[0], p[1], p[2], p[3]]); }
+        }
+        0
+    }
+
+
+    /// NL80211_CMD_SET_INTERFACE: 2 = station, 3 = access point
+    pub fn set_iftype(fd: i32, fam: u16, ifi: i32, t: u32) -> i32 {
+        let mut b = [0u8; 64];
+        let mut l = genl(&mut b, fam, NLM_F_REQUEST | 4, 6);
+        attr(&mut b, &mut l, 3, &ifi.to_le_bytes());
+        attr(&mut b, &mut l, 5, &t.to_le_bytes());
+        request(fd, done(&mut b, l))
     }
 }

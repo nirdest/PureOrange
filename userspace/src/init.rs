@@ -46,7 +46,7 @@ fn mount(src: &[u8], dst: &[u8], fs: &[u8], data: &[u8]) {
     sys!(40, src.as_ptr(), dst.as_ptr(), fs.as_ptr(), 0, if data.is_empty() { core::ptr::null() } else { data.as_ptr() });
 }
 
-fn now() -> u64 { let mut t = [0u64; 2]; sys!(113, 1, t.as_mut_ptr()); t[0] } // CLOCK_MONOTONIC, seconds
+use sys::now;
 
 pub fn main(envp: &[*const u8]) -> i32 {
     mount(b"dev\0", b"/dev\0", b"devtmpfs\0", b"");

@@ -79,58 +79,10 @@ mod tests {
 #[cfg(not(test))]
 mod run {
     use super::*;
-    use crate::nl::{self, Attrs, Msgs};
-    use crate::sys::{self, sys};
+    use crate::nl::{self, Attrs, Msgs, run::{ifindex, join_mlme, request, set_iftype}};
+    use crate::sys;
 
     fn log(m: &[u8]) { sys::kmsg(b"PO-WPA ", m); }
-
-    fn ifindex(name: &[u8]) -> i32 {
-        let fd = sys::socket(2, 2 | sys::SOCK_CLOEXEC, 0); // AF_INET, SOCK_DGRAM
-        let mut ifr = [0u8; 40];
-        ifr[..name.len()].copy_from_slice(name);
-        sys!(29, fd, 0x8933, ifr.as_mut_ptr()); // SIOCGIFINDEX
-        sys::close(fd);
-        i32::from_le_bytes([ifr[16], ifr[17], ifr[18], ifr[19]])
-    }
-
-    /// the nl80211 "mlme" multicast group: connect, disconnect, port authorized
-    fn join_mlme(fd: i32) -> bool {
-        let mut b = [0u8; 4096];
-        let mut l = nl::genl(&mut b, 0x10, nl::NLM_F_REQUEST, 3);
-        nl::attr(&mut b, &mut l, 2, b"nl80211\0");
-        sys::write(fd, nl::done(&mut b, l));
-        let n = sys::read(fd, &mut b);
-        if n <= 0 { return false; }
-        for (_, p) in Msgs(&b[..n as usize]) {
-            if p.len() < 4 { continue; }
-            for (t, v) in Attrs(&p[4..]) {
-                if t != 7 { continue; } // CTRL_ATTR_MCAST_GROUPS
-                for (_, g) in Attrs(v) {
-                    let (mut name, mut id) = (&[][..], 0u32);
-                    for (k, x) in Attrs(g) {
-                        if k == 1 { name = x; }
-                        if k == 2 && x.len() >= 4 { id = u32::from_le_bytes([x[0], x[1], x[2], x[3]]); }
-                    }
-                    if name == b"mlme\0" {
-                        return sys!(208, fd, 270, 1, &id as *const u32, 4) == 0; // NETLINK_ADD_MEMBERSHIP
-                    }
-                }
-            }
-        }
-        false
-    }
-
-    /// a request that wants an ack; 0 or -errno
-    fn request(fd: i32, m: &[u8]) -> i32 {
-        sys::write(fd, m);
-        let mut b = [0u8; 1024];
-        let n = sys::read(fd, &mut b);
-        if n <= 0 { return -5; }
-        for (ty, p) in Msgs(&b[..n as usize]) {
-            if ty == nl::NLMSG_ERROR && p.len() >= 4 { return i32::from_le_bytes([p[0], p[1], p[2], p[3]]); }
-        }
-        0
-    }
 
     fn connect(fd: i32, fam: u16, ifi: i32, net: &Net) -> i32 {
         let mut b = [0u8; 512];
@@ -170,6 +122,7 @@ mod run {
         let Some((cmd, fam)) = nl::run::nl80211() else { log(b"no nl80211"); return 1 };
         let Some((ev, _)) = nl::run::nl80211() else { return 1 };
         if ifi <= 0 || !join_mlme(ev) { log(b"no wlan0 events"); return 1; }
+        set_iftype(cmd, fam, ifi, 2); // station, whatever state the access point left behind
         let sig = sys::signalfd(&[sys::SIGTERM, sys::SIGINT]);
         let mut i = 0;
         let mut b = [0u8; 8192];
