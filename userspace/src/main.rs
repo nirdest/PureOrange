@@ -1,0 +1,35 @@
+//! PureOrange userspace (ADR 0033): one static, no_std, libc-free multicall binary for riscv64.
+//! The applet is argv[0]'s basename (symlinks in /bin). Protocol logic is pure and unit-tested on
+//! the build host (`cargo test`); only `sys` touches the kernel.
+#![cfg_attr(not(test), no_std)]
+#![cfg_attr(not(test), no_main)]
+
+mod ble;
+#[cfg(not(test))]
+mod sys;
+
+#[cfg(not(test))]
+core::arch::global_asm!(".globl _start", "_start:", "mv a0, sp", "andi sp, sp, -16", "call po_main", "unimp");
+
+#[cfg(not(test))]
+#[no_mangle]
+unsafe extern "C" fn po_main(sp: *const usize) -> ! {
+    let argc = *sp;
+    let argv = core::slice::from_raw_parts(sp.add(1) as *const *const u8, argc);
+    let name = if argc > 0 { sys::basename(sys::cstr(argv[0])) } else { b"" };
+    let rc = match name {
+        b"blerecover" => ble::main(),
+        _ => {
+            sys::write_all(2, b"po: unknown applet\n");
+            127
+        }
+    };
+    sys::exit(rc)
+}
+
+#[cfg(not(test))]
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    sys::kmsg(b"PO-PANIC ", b"");
+    sys::exit(101)
+}

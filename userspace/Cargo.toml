@@ -1,0 +1,20 @@
+[package]
+name = "po"
+version = "0.1.0"
+edition = "2021"
+description = "PureOrange userspace: one static no_std multicall binary (ADR 0033)"
+publish = false
+
+[dependencies]
+# pure Rust, no C build scripts: the same bytes on any build host
+aes-gcm = { version = "0.10", default-features = false, features = ["aes"] }
+
+[profile.release]
+panic = "abort"
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev]
+panic = "abort"

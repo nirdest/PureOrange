@@ -4,3 +4,4 @@ __pycache__/
 # plaintext secrets never; the age-encrypted bundle is the source of truth (ADR 0009)
 secrets/*
 !secrets/device.env.age
+userspace/target/

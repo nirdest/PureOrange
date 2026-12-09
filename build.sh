@@ -36,6 +36,7 @@ if [ "$(git -C $K rev-parse -q --verify HEAD)" != "$(git -C $K rev-parse -q --ve
 fi
 
 sh /src/rootfs/userspace.sh
+sh /src/userspace/build.sh   # the Rust applets (ADR 0033) -> /work/rv/po
 
 export ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu-
 export KBUILD_BUILD_TIMESTAMP="@$KERNEL_EPOCH" KBUILD_BUILD_USER=pureorange \
