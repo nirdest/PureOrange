@@ -20,6 +20,8 @@ jobs:
         run: docker run --rm -v "$PWD:/src" -v po-work:/work pureorange-build sh /src/build.sh
       - name: Sums
         run: cat out/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Userspace binaries (compare with a local build when the sums differ)
+        run: docker run --rm -v po-work:/work pureorange-build sh -c 'cd /work/rv && sha256sum busybox po dropbear wpa_supplicant' | sed 's/^/::notice::/'
       - name: Container host tree, same bytes as apps/SHA256SUMS (ADR 0032)
         run: |
           docker run --rm -v "$PWD:/src" -v po-work:/work pureorange-build sh /src/apps/podman.sh > /dev/null
