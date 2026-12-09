@@ -49,6 +49,16 @@
   - HTTPS to the internet works;
   - the board's own sshd on its LAN address is unreachable from a container.
 
+### Transmission (2026-12-09)
+- **Setup.** Run as `app podman run alpine:3.22` with `transmission-daemon` 4.0.6 (native riscv64 package). The test torrent is Debian 13.8 riscv64 netinst; the download was stopped at 23 % and deleted.
+- **Result over 90 s:**
+  - 140 MB downloaded, peak 6.4 MB/s over Wi-Fi;
+  - 16 peers connected, 14 sending;
+  - daemon RSS 21 MB;
+  - 25 s of CPU time, about a quarter of one of the eight cores;
+  - SoC at 53 °C.
+- **Network.** Outbound peer and DHT traffic go through pasta; the LAN stays blocked. Incoming peer connections are not forwarded, which is acceptable for a leecher.
+
 ## Consequences
 - **Images go on the SD apps region (1 GiB).** Large agent images (Node or Python bases, hundreds of MB) will fill it. Growing it means recreating the immutable `apps.img` (ADR 0027).
 - **Emulated images are 4-6x slower.** Prefer riscv64 images. Agents written in Node or Python mostly have one.

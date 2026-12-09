@@ -99,3 +99,4 @@
 {"date": "2026-12-09", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.45, "net_s_max": 7.51}
 {"date": "2026-12-09", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 10.4, "net_s_max": 10.41}
 {"date": "2026-12-09", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.32, "net_s_median": 7.44, "net_s_max": 16.03}
+{"date": "2026-12-09", "label": "transmission-container", "image": "alpine:3.22 + transmission-daemon 4.0.6 (riscv64, native)", "torrent": "debian-13.8.0-riscv64-netinst.iso (stopped at 23%)", "secs": 90, "downloaded_mb": 140.5, "peak_mb_s": 6.4, "peers": 16, "daemon_rss_kb": 20940, "daemon_hwm_kb": 21740, "cpu_s": 25.33, "soc_temp_c": 53.0, "via": "app podman, pasta, LAN blocked"}
