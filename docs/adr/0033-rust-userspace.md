@@ -108,4 +108,8 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
 - **Setup.** The Linux phone runs `tests/ble-client.py` under BlueZ: `PHONE=1 tests/recovery-ble.sh`. The recovery key goes to a private tmpfs directory on the phone over stdin and is removed after the run.
 - **Without retries:** 3 of 6 runs passed, strictly alternating. In each failure the phone found the board, but the LE connection timed out, and the board never logged `PO-BLE connected`.
 - **With up to 3 scan-and-connect attempts (as a person would tap again):** 4 of 4 passed. The first attempt timed out in 3 of them; the second attempt always connected, within the same boot.
-- **Conclusion:** the board does not end up in a bad state. The cause of the failed first attempt is still open. It may be Wi-Fi/BT coexistence, since `blerecover` starts while the AP is coming up on the same AP6256. The phone has no `btmon`, so there is no HCI trace yet.
+- **Cause: the phone, not the board.** Experiment (`blerecover` restarted in a loop, each run a fresh connect):
+  - **A, station only:** the first attempt failed in 1 of 5 runs, and that was the first one.
+  - **B, recovery AP up (`wpaap`):** 0 of 5 failed, so steady Wi-Fi and BT coexistence is fine.
+  - **C, phone idle 200 s while the board kept running:** run 1 failed again, runs 2 and 3 succeeded.
+  - The first LE connect after the phone has been idle times out, whatever the board's state. The client's retry is the right fix: an app or a person taps again.
