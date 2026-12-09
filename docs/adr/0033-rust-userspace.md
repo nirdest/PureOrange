@@ -43,3 +43,19 @@
 - **Hardware:**
   - `tests/recovery-ble.sh b` passes: the Mac sends new credentials, then `PO-BLE request accepted`, `PO-WIFI new network`, and `radio off` on SIGTERM.
   - `tests/recovery-ap.sh b` passes.
+
+## Step 2a: PID 1 (measured 2026-12-09)
+- **What changed:** `/init` is now a symlink to `/bin/po` (`userspace/src/init.rs`). It:
+  - mounts the pseudo filesystems and runs `busybox --install`;
+  - writes `PO-READY`;
+  - feeds `/dev/watchdog` (15 s) from its own loop;
+  - starts `apps`, `lo`, dropbear, httpd, `wifi` and `ts` as before, keeps the console shell, and reaps orphans;
+  - on `po.reboot`: `PO: auto reboot`, stops feeding, sync, umount `/apps`, `reboot(RB_AUTOBOOT)`.
+- **Three bugs the gates caught before release:**
+  - **Children inherited the blocked SIGCHLD.** It must be cleared between fork and exec, or shells and dropbear never see their own children exit.
+  - **The signalfd blocked.** A blocking read stalled the feeder, and the SoC WDT reset the board 15 s later. That is the design working, but the fd must be `SFD_NONBLOCK`.
+  - **The harness hung.** Its SSH calls had no keepalive. `uart.py` now uses `ServerAliveInterval`.
+- **Gates passed:**
+  - `po.reboot=60` reboots at 60 s;
+  - `tests/recovery-ap.sh`, `recovery-ble.sh` and `containers.sh` on slot b.
+- **Size:** `/bin/po` (init + blerecover) is 25.5 KB. The 29-line shell init is gone.

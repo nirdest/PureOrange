@@ -11,7 +11,7 @@ pub unsafe fn sc(n: usize, a: [usize; 6]) -> isize {
          in("a3") a[3], in("a4") a[4], in("a5") a[5], options(nostack));
     r
 }
-macro_rules! sys { ($n:expr $(, $a:expr)*) => {{ let mut v = [0usize; 6]; let mut _i = 0; $( v[_i] = $a as usize; _i += 1; )* unsafe { sc($n, v) } }}; }
+macro_rules! sys { ($n:expr $(, $a:expr)*) => {{ #[allow(unused_mut)] let mut v = [0usize; 6]; let mut _i = 0; $( v[_i] = $a as usize; _i += 1; )* unsafe { $crate::sys::sc($n, v) } }}; }
 pub(crate) use sys;
 
 pub fn exit(c: i32) -> ! { sys!(94, c); unsafe { asm!("unimp", options(noreturn)) } }
@@ -90,7 +90,7 @@ pub const SOCK_CLOEXEC: usize = 0o2000000;
 pub fn signalfd(sigs: &[usize]) -> i32 {
     let mask: u64 = sigs.iter().fold(0, |m, s| m | 1 << (s - 1));
     sys!(135, 0, &mask as *const u64, 0, 8); // rt_sigprocmask(SIG_BLOCK)
-    sys!(74, -1isize, &mask as *const u64, 8, O_CLOEXEC) as i32
+    sys!(74, -1isize, &mask as *const u64, 8, O_CLOEXEC | 0o4000) as i32 // SFD_NONBLOCK: drained in loops
 }
 pub const SIGINT: usize = 2;
 pub const SIGTERM: usize = 15;

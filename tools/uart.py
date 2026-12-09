@@ -130,6 +130,7 @@ def main():
                 open(os.environ["PO_IPFILE"], "w").write(ip)
             t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=board/known_hosts",
                                         "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
+                                        "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
                                         f"root@{ip}", "true"]) == 0
             try:                                       # M6: scrape the metrics endpoint over Wi-Fi
                 import urllib.request
@@ -142,7 +143,8 @@ def main():
         # over SSH when it works: a long line typed over UART can lose a byte and leave the shell
         # waiting for a quote (recovery-ap, 2026-12-08). Detached, output on the console log.
         if not (t.get("ssh") and subprocess.run(
-                ["ssh", "-o", "UserKnownHostsFile=board/known_hosts", "-o", "BatchMode=yes", f"root@{ip}",
+                ["ssh", "-o", "UserKnownHostsFile=board/known_hosts", "-o", "BatchMode=yes",
+                 "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2", f"root@{ip}",
                  "cat > /tmp/final && (trap '' HUP; sh /tmp/final > /dev/console 2>&1 < /dev/null &)"],
                 input=final.encode()).returncode == 0):
             u.send(final)

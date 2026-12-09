@@ -5,6 +5,7 @@
 #![cfg_attr(not(test), no_main)]
 
 mod ble;
+mod init;
 #[cfg(not(test))]
 mod sys;
 
@@ -17,7 +18,14 @@ unsafe extern "C" fn po_main(sp: *const usize) -> ! {
     let argc = *sp;
     let argv = core::slice::from_raw_parts(sp.add(1) as *const *const u8, argc);
     let name = if argc > 0 { sys::basename(sys::cstr(argv[0])) } else { b"" };
+    let envp = {
+        let e = sp.add(2 + argc) as *const *const u8;
+        let mut n = 0;
+        while !(*e.add(n)).is_null() { n += 1; }
+        core::slice::from_raw_parts(e, n)
+    };
     let rc = match name {
+        b"init" => init::main(envp),
         b"blerecover" => ble::main(),
         _ => {
             sys::write_all(2, b"po: unknown applet\n");
