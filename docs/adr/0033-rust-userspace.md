@@ -126,3 +126,6 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
 - **Renewal is not yet tested on hardware.** The home router's lease is long, so it has not run.
 - **Gates:** `recovery-ap-phone` (the phone gets 192.168.4.10 from `dhcpd`), `recovery-ap`, `recovery-ble` from the phone, and `containers` pass. Boot to `PO-NET` is unchanged at 8.5 s from kernel start.
 - **Sizes:** `/bin/po` is 58,296 bytes; `initrd.zst` is 1,250,304 bytes.
+- **Regression caught by the v0.13.0 soak:** `net_s` went from 7.45 s to 10.4 s. The station authorized at 5.4 s, but `PO-NET` came only at 10.9 s.
+  - **Cause:** `dhcpc` took a fresh xid for every retransmit and backed off 2, 4, 4 s. The first DISCOVERs go out before association and are lost, and a reply slower than the retry interval no longer matched the current xid.
+  - **Fix (v0.13.1):** one xid per exchange and a retry every 1 s, as `udhcpc -T 1` does. `PO-NET` is back at 8.07 s, with authorized at 5.41 s.

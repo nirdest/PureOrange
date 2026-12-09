@@ -310,7 +310,9 @@ mod run {
                     1 if tries >= 4 => { st = 0; tries = 0; }
                     _ => {}
                 }
-                if tries == 0 || st != 2 { sys::getrandom(&mut xb); xid = u32::from_ne_bytes(xb); }
+                // one xid per exchange, kept across retransmits: a reply slower than the retry interval
+                // must still match (a fresh xid per send cost 6 s to PO-NET at boot)
+                if tries == 0 && st != 1 { sys::getrandom(&mut xb); xid = u32::from_ne_bytes(xb); }
                 let n = match st {
                     0 => msg(&mut b[28..], DISCOVER, xid, &mac, [0; 4], None),
                     1 => msg(&mut b[28..], REQUEST, xid, &mac, [0; 4], Some((lease.ip, lease.server))),
@@ -319,7 +321,9 @@ mod run {
                 let f = ip_udp(&mut b, if st == 3 { cur } else { [0; 4] }, 68, n);
                 sys!(206, pkt, b.as_ptr(), f, 0, sa.as_ptr(), 20);
                 tries += 1;
-                wait = if st == 3 { 10 } else { (1u64 << tries.min(3)).min(4) }; // 2, 4, 4..: as udhcpc -T 1 backs off
+                // every second until bound, as udhcpc -T 1: the first DISCOVERs go out before wpasta has
+                // associated and are lost (a 2-4 s backoff cost 3 s to PO-NET in the v0.13.0 soak)
+                wait = if st == 3 { 10 } else { 1 };
                 due = now + wait;
             }
             let w = sys::poll_in(&[pkt, sig], Some(due.saturating_sub(sys::now()).max(1)));
