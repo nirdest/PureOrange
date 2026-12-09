@@ -43,6 +43,7 @@ tests/recovery-ap.sh [slot]  # hardware test of the recovery AP; run it for ever
 tests/containers.sh [slot] # container host gate (ADR 0032): rootless podman, native + amd64/arm64 images, no block devices, LAN blocked; INSTALL=1 unpacks out/apps/rt.tar into /apps/rt first
 tests/recovery-ble.sh [slot] # same over Bluetooth LE from the Mac (PYTHON = venv with bleak, cryptography)
 tests/recovery-ap-phone.sh [slot] # recovery AP with a real client: the phone (PO_PHONE, USB networking) must fail with a wrong passphrase and join with the recovery one
+tests/ssh-interop.sh   # host + CI: the Rust sshd (riscv64, qemu-user) against real OpenSSH: exec, stdin, pty, keepalive, refusals
 ```
 Reproducibility check: wipe `/work/build`, `/work/rv` and `/work/usrc` in the `po-work` volume, rebuild, and check that `out/SHA256SUMS` is unchanged.
 Images are device-neutral. Secrets exist in plaintext only inside the container and in `/boot/po/secrets.cpio` (ADR 0009). Keys stay in `~/.config/pureorange/` (age identity, release signing key).

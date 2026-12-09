@@ -18,6 +18,8 @@ jobs:
         run: docker build -t pureorange-build -f Containerfile .
       - name: Build artifacts
         run: docker run --rm -v "$PWD:/src" -v po-work:/work pureorange-build sh /src/build.sh
+      - name: SSH server interop with OpenSSH (riscv64 sshd under qemu-user)
+        run: ENGINE=docker BASE=pureorange-build tests/ssh-interop.sh
       - name: Sums
         run: cat out/SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Userspace binaries (compare with a local build when the sums differ)

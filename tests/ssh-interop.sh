@@ -2,10 +2,12 @@
 # Host-side interop test of the Rust sshd (ADR 0033 step 6) against real OpenSSH: runs /bin/po
 # as sshd under qemu-riscv64 in a container with openssh-client, with a throwaway host key in
 # dropbear's format and a throwaway user key. Checks what the board's tools rely on.
-# usage: tests/ssh-interop.sh   (needs po-sshtest: the build image + qemu-user, openssh-client, python3-minimal)
+# usage: tests/ssh-interop.sh   (after a build; ENGINE=docker BASE=pureorange-build in CI)
 set -eu
 cd "$(dirname "$0")/.."
-podman run --rm -i -v "$PWD:/src" -v po-work:/work po-sshtest sh -s <<'IN'
+E=${ENGINE:-podman}
+$E build -q -t po-sshtest --build-arg BASE=${BASE:-localhost/pureorange-build} -f tests/sshtest.Containerfile tests > /dev/null
+$E run --rm -i -v "$PWD:/src" -v po-work:/work po-sshtest sh -s <<'IN'
 set -u
 cd /tmp
 ssh-keygen -q -t ed25519 -N '' -f hk && ssh-keygen -q -t ed25519 -N '' -f u && ssh-keygen -q -t ed25519 -N '' -f other
