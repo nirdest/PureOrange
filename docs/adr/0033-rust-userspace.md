@@ -169,3 +169,8 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
   - `memcpy` and `memset` now copy 8 bytes at a time when both pointers can be aligned (the X60 traps misaligned accesses), and channel data is read straight into the outgoing packet.
 - **Rollout:** this release runs the Rust `sshd` on port 22 and keeps dropbear on 2222 as the fallback. The next release removes dropbear.
 - **Size:** `/bin/po` is 112,328 bytes, of which about 54 KB is the ed25519/x25519 code.
+- **v0.14.0** (Rust `sshd` on 22, dropbear on 2222): soak 10/10, net median 7.28 s (max 7.32 s). Every boot's login check went through the Rust `sshd`. The interop test now runs in CI on amd64 and passes.
+- **v0.15.0 removes dropbear** (build, initramfs, CI sum list, init spawn). The host key path `/etc/dropbear/…` stays, so the secrets bundle is unchanged.
+  - `initrd.zst` is 1,085,440 bytes, 34 % below the 1,648,128 of v0.11.0.
+  - Gates: `ssh-interop` 15/15; `containers`, `recovery-ap` and `recovery-ble` (Mac) pass.
+  - `recovery-ap-phone` could not run: the phone dropped off USB mid-test. Its AP code (`wpaap`, `dhcpd`) has not changed since v0.13.1, where that gate passed. The phone tests now time out instead of hanging.

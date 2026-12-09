@@ -1,6 +1,6 @@
 #!/bin/sh
-# Build the static riscv64 userspace: busybox (only the applets below)
-# and dropbear (SSH), from Debian sources pinned by the container snapshot (/opt/src).
+# Build the static riscv64 userspace: busybox (only the applets below),
+# from Debian sources pinned by the container snapshot (/opt/src).
 # Called by build.sh; outputs in /work/rv.
 set -eu
 RV=/work/rv S=/work/usrc
@@ -12,17 +12,6 @@ GC="-Os -ffunction-sections -fdata-sections"
 # toolchain or static libc invalidates them
 key=$( { ls /opt/src; git -C /opt/ts rev-parse HEAD; cat "$0"; $CC --version; dpkg-query -W libc6-dev-riscv64-cross; } | sha256sum)
 [ "$(cat $RV/.key 2>/dev/null)" = "$key" ] || rm -f $RV/* $RV/.sources
-
-# dropbear: server only, key auth only (also enforced with -s), no zlib/utmp/lastlog.
-if [ ! -x $RV/dropbear ]; then
-	rm -rf $S/db && mkdir -p $S/db && tar -xjf /opt/src/dropbear_*.orig.tar.bz2 -C $S/db --strip-components=1
-	printf '#define DROPBEAR_SVR_PASSWORD_AUTH 0\n#define DROPBEAR_X11FWD 0\n#define DROPBEAR_SVR_AGENTFWD 0\n' > $S/db/localoptions.h
-	(cd $S/db && CFLAGS="$GC" LDFLAGS=-Wl,--gc-sections ./configure -q --host=riscv64-linux-gnu --enable-static --disable-zlib \
-		--disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx \
-		--disable-pututline --disable-pututxline >/dev/null \
-	 && make -s -j"$(nproc)" PROGRAMS=dropbear)
-	riscv64-linux-gnu-strip -o $RV/dropbear $S/db/dropbear
-fi
 
 # busybox: allnoconfig + the applets the board and the bench use (rootfs/*, tools/uart.py
 # probes and PO_FINAL commands) and a few for debugging over UART. Fails if Kconfig drops one.

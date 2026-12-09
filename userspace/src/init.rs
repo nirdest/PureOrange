@@ -32,7 +32,7 @@ fn spawn(argv: &[&[u8]], envp: &[*const u8]) -> isize {
     for (i, s) in argv.iter().enumerate() { a[i] = s.as_ptr(); }
     let pid = sys!(220, 17, 0, 0, 0, 0); // clone(SIGCHLD): fork
     if pid == 0 {
-        // the child must not inherit PID 1's blocked SIGCHLD (signalfd): shells and dropbear
+        // the child must not inherit PID 1's blocked SIGCHLD (signalfd): shells and sshd
         // would never see their own children exit
         let z = 0u64;
         sys!(135, 2, &z as *const u64, 0, 8); // rt_sigprocmask(SIG_SETMASK, {})
@@ -84,11 +84,9 @@ pub fn main(envp: &[*const u8]) -> i32 {
     // the SD apps region (ADR 0027) first: services may live there
     wait(spawn(&[b"/bin/apps\0"], env));
     wait(spawn(&[b"/bin/ip\0", b"link\0", b"set\0", b"lo\0", b"up\0"], env));
-    // SSH needs no address: listen now, reachable as soon as DHCP completes. The Rust sshd on 22
-    // (respawned below), dropbear on 2222 as the fallback for one release (ADR 0033 step 6)
+    // SSH needs no address: listen now, reachable as soon as DHCP completes (respawned below)
     let mut sshd = spawn(&[b"/bin/sshd\0"], env);
     let mut sshd_next = 0u64;
-    spawn(&[b"/bin/dropbear\0", b"-s\0", b"-p\0", b"2222\0", b"-r\0", b"/etc/dropbear/dropbear_ed25519_host_key\0"], env);
     // GET /cgi-bin/metrics (M6); CGI runs unprivileged
     spawn(&[b"/bin/httpd\0", b"-p\0", b"9100\0", b"-h\0", b"/www\0", b"-u\0", b"65534:65534\0"], env);
     spawn(&[b"/bin/wifi\0"], env); // station, falling back to the recovery access point (P5)

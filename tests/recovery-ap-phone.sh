@@ -11,7 +11,7 @@ F='killall dhcpc; ip addr flush dev wlan0; sleep 220; measure 5; reboot -f'
 PO_WAIT=330 PO_SLOT=${1:-} PO_ARGS=po.reboot=400 PO_FINAL="$F" tools/po boot recovery-ap-phone >/dev/null 2>&1 &
 # join SSID with the passphrase on stdin; prints the address and page title; restores the phone's network
 join() {
-	ssh -o BatchMode=yes "$PO_PHONE" "sudo -n sh -c 'umask 077; read -r p; printf \"802-11-wireless-security.psk:%s\n\" \"\$p\" > /run/po.pw'
+	ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$PO_PHONE" "sudo -n sh -c 'umask 077; read -r p; printf \"802-11-wireless-security.psk:%s\n\" \"\$p\" > /run/po.pw'
 	home=\$(nmcli -t -f NAME,DEVICE con show --active | sed -n 's/:wlan0\$//p')
 	sudo -n nmcli con delete po-test > /dev/null 2>&1
 	sudo -n nmcli con add type wifi ifname wlan0 con-name po-test ssid PureOrange autoconnect no wifi-sec.key-mgmt wpa-psk \
@@ -23,7 +23,7 @@ join() {
 }
 seen=
 for i in $(seq 60); do
-	ssh -o BatchMode=yes "$PO_PHONE" 'sudo -n iw dev wlan0 scan 2>/dev/null | grep -q "SSID: PureOrange$"' && { seen=1; break; }
+	ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$PO_PHONE" 'sudo -n iw dev wlan0 scan 2>/dev/null | grep -q "SSID: PureOrange$"' && { seen=1; break; }
 	sleep 5
 done
 [ -n "$seen" ] || echo "phone: PureOrange not seen"

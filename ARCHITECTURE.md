@@ -11,10 +11,10 @@
  build.sh                                           ▼
    kernel @ commit + kernel/patches/          U-Boot prompt ◄── tools/uart.py types board/boot.cmd
    allnoconfig + kernel/rv2.config                  │ slot (a|b) → source /boot/po/<slot>.scr
-   rootfs/userspace.sh: busybox, dropbear;           │ imxtract /boot/po/<slot>.itb (sha256 per part)
-     dropbear (Debian sources)                      ▼
+   rootfs/userspace.sh: busybox;                     │ imxtract /boot/po/<slot>.itb (sha256 per part)
+     userspace/: Rust /bin/po (no_std)              ▼
    initrd (gen_init_cpio: busybox + those)    Linux 6.6 (4.9 MB) + initrd in RAM (3.6 MB)
-     │  secrets/device.env.age → secrets.cpio       │ + /boot/po/secrets.cpio appended /init: watchdog feeder, Wi-Fi, DHCP, dropbear
+     │  secrets/device.env.age → secrets.cpio       │ + /boot/po/secrets.cpio appended /init (Rust): watchdog feeder, Wi-Fi, DHCP, sshd
      ▼                                              ▼
  out/po.itb  po.scr  SHA256SUMS                SSH on Wi-Fi at ~7.5 s
      │ release: signed sums, CI reproduces (amd64)  │
@@ -32,7 +32,7 @@
 | Slots | `/boot/po/{a,b}.itb` FIT, sha256-verified by `imxtract`; host trial + promote | No boot counter can persist under the constraints; rollback is host-orchestrated. | 0008 |
 | Kernel | vendor `linux-orangepi` 6.6-ky, `allnoconfig` + fragment + patches | Matches the firmware DT and drivers. Mainline lacks reset, watchdog and USB2 for K1. | 0003, 0005 |
 | Root | initrd in RAM, rebuilt from a verified, reproducible image every boot | Immutable without an on-disk root; nothing persists, nothing drifts. | 0008 |
-| Userspace | busybox + dropbear + Rust `/bin/po` (PID 1, Wi-Fi station and AP, BLE recovery) | No libc on the target; po is no_std (ADR 0033). | 0007, 0033 |
+| Userspace | busybox + Rust `/bin/po` (PID 1, Wi-Fi station and AP, DHCP, SSH, BLE recovery) | No libc on the target; po is no_std (ADR 0033). | 0007, 0033 |
 | Recovery | SoC watchdog from probe (patch 0002), `/init` auto-reboot | Every hang returns to stock without a human. | 0002 |
 | Build | pinned OCI container, `podman` or CI | Same bits on arm64 laptop and amd64 CI. | 0004 |
 | Secrets | age bundle in git → `secrets.cpio` beside the image | Images stay public and device-neutral. | 0009 |

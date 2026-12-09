@@ -41,4 +41,3 @@ file /etc/passwd ${PO_SRC}/rootfs/passwd 0644 0 0
 dir /etc/dropbear 0700 0 0
 dir /root 0700 0 0
 dir /root/.ssh 0700 0 0
-file /bin/dropbear /work/rv/dropbear 0755 0 0

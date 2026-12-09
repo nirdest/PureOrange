@@ -10,7 +10,7 @@ sleep 60   # boot, then 60 s offline before recovery mode opens
 if [ -n "${PHONE:-}" ]; then   # the client on the phone (PO_PHONE in local.env, venv ~/.po-ble with bleak + cryptography)
 	set -a; . ./local.env; set +a
 	# key and script on stdin into a private tmpfs dir, removed after the run
-	{ cat ~/.config/pureorange/recovery-psk; echo; cat tests/ble-client.py; } | ssh -o BatchMode=yes "$PO_PHONE" \
+	{ cat ~/.config/pureorange/recovery-psk; echo; cat tests/ble-client.py; } | ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$PO_PHONE" \
 		'sudo -n systemctl start bluetooth; d=/run/user/$(id -u)/po; umask 077; mkdir -p $d/.config/pureorange; read -r p; printf %s "$p" > $d/.config/pureorange/recovery-psk
 		cat > $d/c.py; HOME=$d ~/.po-ble/bin/python $d/c.py "Test Net" "abc+12345"; r=$?; rm -rf $d; exit $r' || echo "client failed"
 else
