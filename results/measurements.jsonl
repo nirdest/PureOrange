@@ -103,3 +103,4 @@
 {"date": "2026-12-09", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.28, "net_s_max": 7.32}
 {"date": "2026-12-09", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.28, "net_s_max": 7.3}
 {"date": "2026-12-09", "label": "soak10", "boots": 10, "pass": 10, "fail": [], "stock_back": true, "ready_s_median": 1.3, "ready_s_max": 1.31, "net_s_median": 7.28, "net_s_max": 8.29}
+{"date": "2026-12-10", "label": "wifi-load", "slot": "b", "secs": 1300, "uploads_50mb_ok": 172, "uploads_fail": 0, "ssh_probes": 245, "ssh_probe_fail": 5, "ssh_probe_fail_note": "all 5 in the final minute: the session reboot", "ssh_login_avg_s": 0.246, "ssh_login_max_s": 0.47, "wifi_disconnects": 0, "authorized_s": 4.93, "net_s": 7.23, "ts_up_s": 11.30}

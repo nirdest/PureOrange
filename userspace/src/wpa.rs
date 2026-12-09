@@ -141,17 +141,25 @@ mod run {
                 if n <= 0 { continue; }
                 for (_, p) in Msgs(&b[..n as usize]) {
                     if p.len() < 4 { continue; }
-                    let (mut ifx, mut status) = (0i32, 0u16);
+                    let (mut ifx, mut status, mut reason, mut by_ap) = (0i32, 0u16, 0u16, false);
                     for (t, v) in Attrs(&p[4..]) {
                         if t == 3 && v.len() >= 4 { ifx = i32::from_le_bytes([v[0], v[1], v[2], v[3]]); }
                         if t == 72 && v.len() >= 2 { status = v[0] as u16 | (v[1] as u16) << 8; }
+                        if t == 54 && v.len() >= 2 { reason = v[0] as u16 | (v[1] as u16) << 8; } // REASON_CODE
+                        if t == 71 { by_ap = true; }                                           // DISCONNECTED_BY_AP
                     }
                     if ifx != ifi { continue; }
                     match p[0] {
                         46 if status == 0 => log(b"associated"),
                         46 => { log(b"association failed"); continue 'outer; }
                         125 => { authorized = true; log(b"authorized"); }
-                        48 => { log(b"disconnected"); sys::sleep(2); continue 'outer; }
+                        48 => {
+                            // "disconnected reason=NN by=ap|us": 802.11 reason code (e.g. 2/15/16 = key handshake timeouts)
+                            let mut m = *b"disconnected reason=00000 by=us";
+                            for (i, d) in [10000u16, 1000, 100, 10, 1].iter().enumerate() { m[20 + i] = b'0' + (reason / d % 10) as u8; }
+                            if by_ap { m[29..31].copy_from_slice(b"ap"); }
+                            log(&m); sys::sleep(2); continue 'outer;
+                        }
                         _ => {}
                     }
                 }

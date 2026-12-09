@@ -181,3 +181,20 @@ The home router's lease is long, so `dhcpc` had never renewed on hardware. `test
 The test found a real bug: the address stayed after the lease ran out. `dhcpc` deleted it as /32 with `IFA_ADDRESS`, and the kernel then also matches the prefix length, so the delete of the /24 address did nothing. That affected lease expiry, a NAK, and a change of address. Deletes now carry only `IFA_LOCAL`.
 
 All three checks pass: bound after 1 s, the address held past the 60 s lease with the server up, and the address dropped once the server was gone.
+
+## Wi-Fi drops seen in long sessions (2026-12-10)
+- **What was seen.** In one 1300 s session downloading over the internet (`agents2`), the router dropped the station at 631 s and 1251 s. `wpasta` re-associated within 4.7 s each time. In another boot (`cleanup-wifi`), DHCP got no OFFER for 28 DISCOVERs, the station was dropped at 22.7 s, re-associated, and `PO-NET` came at 29.8 s. The 10-boot soaks are shorter than 10 minutes and never saw a drop.
+- **Instrumented.** The `disconnected` line now carries the 802.11 reason code and whether the AP sent it (`disconnected reason=NNNNN by=ap|us`), so the next drop names its cause. For example, 15 and 16 are key-handshake timeouts, which would point at the group key.
+- **Load test (`wifi-load`, 1300 s, slot b):**
+
+  | | Result |
+  |---|---|
+  | Uploads | 172 × 50 MB from the Mac through the Rust `sshd`, none failed |
+  | SSH logins | 245 probes every 5 s: 240 succeeded, average 0.25 s, maximum 0.47 s |
+  | Failed logins | 5, all in the last minute, during the planned reboot |
+  | Disconnects | 0 |
+  | Station authorized | 4.93 s |
+  | `PO-NET` | 7.23 s |
+
+  - **Tailscale:** with `TS_AUTHKEY` in the bundle, `PO-TS ip=` came at 11.3 s from kernel start, and the tailnet listed the node `pureorange`.
+- **Open:** the drops did not recur under this load. The reason code will tell what they are when they come back.
