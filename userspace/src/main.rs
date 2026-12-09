@@ -34,7 +34,11 @@ unsafe extern "C" fn po_main(sp: *const usize) -> ! {
         b"init" => init::main(envp),
         b"blerecover" => ble::main(),
         b"wificaps" => wificaps::main(),
-        b"dhcpd" => dhcp::server_main(),
+        b"dhcpd" => {
+            let mut a: [&[u8]; 2] = [b""; 2];
+            for (i, &p) in argv.iter().take(2).enumerate() { a[i] = sys::cstr_z(p); }
+            dhcp::server_main(&a[..argc.min(2)])
+        }
         b"sshd" => {
             let mut a: [&[u8]; 4] = [b""; 4];
             for (i, &p) in argv.iter().take(4).enumerate() { a[i] = sys::cstr_z(p); }

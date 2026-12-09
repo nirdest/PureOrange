@@ -60,6 +60,9 @@ pub fn read_file(path: &[u8], b: &mut [u8]) -> isize {
 }
 
 /// one line to /dev/kmsg: dmesg and the console, even if the tty path breaks
+/// leading decimal digits (argv numbers)
+pub fn num(a: &[u8]) -> u32 { a.iter().take_while(|c| c.is_ascii_digit()).fold(0u32, |v, &c| v.wrapping_mul(10).wrapping_add((c - b'0') as u32)) }
+
 pub fn kmsg(tag: &[u8], msg: &[u8]) {
     let mut b = [0u8; 192];
     let mut l = 0;

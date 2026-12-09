@@ -97,7 +97,7 @@ pub fn opt(p: &[u8], t: u8) -> Option<&[u8]> {
 /// the recovery AP's server (replaces udhcpd): 192.168.4.10..20 by MAC, mask /24, no router or DNS.
 /// A request in, the reply (OFFER, ACK or NAK) built in `out`: (length, client MAC)
 pub const SERVER: [u8; 4] = [192, 168, 4, 1];
-pub fn serve(p: &[u8], macs: &mut [[u8; 6]; 11], out: &mut [u8]) -> Option<(usize, [u8; 6])> {
+pub fn serve(p: &[u8], macs: &mut [[u8; 6]; 11], out: &mut [u8], secs: u32) -> Option<(usize, [u8; 6])> {
     if p.len() < 241 || p[0] != 1 || p[1] != 1 || p[2] != 6 || p[236..240] != [99, 130, 83, 99] { return None; }
     let mut mac = [0u8; 6];
     mac.copy_from_slice(&p[28..34]);
@@ -117,7 +117,8 @@ pub fn serve(p: &[u8], macs: &mut [[u8; 6]; 11], out: &mut [u8]) -> Option<(usiz
     if reply != NAK { out[16..20].copy_from_slice(&ip); }
     out[28..34].copy_from_slice(&mac);
     out[236..240].copy_from_slice(&[99, 130, 83, 99]);
-    let o = [53, 1, reply, 54, 4, 192, 168, 4, 1, 51, 4, 0, 0, 0x0e, 0x10, 1, 4, 255, 255, 255, 0, 255];
+    let s = secs.to_be_bytes();
+    let o = [53, 1, reply, 54, 4, 192, 168, 4, 1, 51, 4, s[0], s[1], s[2], s[3], 1, 4, 255, 255, 255, 0, 255];
     out[240..240 + o.len()].copy_from_slice(&o);
     Some((300, mac))
 }
@@ -163,21 +164,21 @@ mod tests {
     fn server() {
         let (mut b, mut out, mut macs) = ([0u8; 600], [0u8; 300], [[0u8; 6]; 11]);
         let n = msg(&mut b, DISCOVER, 9, &MAC, [0; 4], None);
-        let (k, m) = serve(&b[..n], &mut macs, &mut out).unwrap();
+        let (k, m) = serve(&b[..n], &mut macs, &mut out, 3600).unwrap();
         assert_eq!(m, MAC);
         let o = parse(&out[..k], 9, &MAC).unwrap(); // our own client understands it
         assert_eq!((o.ty, o.ip, o.server, o.prefix, o.secs), (OFFER, [192, 168, 4, 10], SERVER, 24, 3600));
         let n = msg(&mut b, REQUEST, 9, &MAC, [0; 4], Some((o.ip, SERVER)));
-        let k = serve(&b[..n], &mut macs, &mut out).unwrap().0;
+        let k = serve(&b[..n], &mut macs, &mut out, 3600).unwrap().0;
         assert_eq!(parse(&out[..k], 9, &MAC).unwrap().ty, ACK);
         let n = msg(&mut b, REQUEST, 9, &MAC, [0; 4], Some(([192, 168, 4, 77], SERVER)));
-        let k = serve(&b[..n], &mut macs, &mut out).unwrap().0;
+        let k = serve(&b[..n], &mut macs, &mut out, 3600).unwrap().0;
         assert_eq!(parse(&out[..k], 9, &MAC).unwrap().ty, NAK);
         let n = msg(&mut b, REQUEST, 9, &MAC, [0; 4], Some(([10, 0, 0, 5], [10, 0, 0, 1])));
-        assert!(serve(&b[..n], &mut macs, &mut out).is_none()); // for another server
-        for k in 0..n { let _ = serve(&b[..k], &mut macs, &mut out); }
+        assert!(serve(&b[..n], &mut macs, &mut out, 3600).is_none()); // for another server
+        for k in 0..n { let _ = serve(&b[..k], &mut macs, &mut out, 3600); }
         b[242] = 250; // option overruns the packet
-        assert!(serve(&b[..n], &mut macs, &mut out).is_none());
+        assert!(serve(&b[..n], &mut macs, &mut out, 3600).is_none());
     }
 }
 
@@ -200,7 +201,9 @@ mod run {
     fn addr(fd: i32, ty: u16, ifi: i32, ip: [u8; 4], prefix: u8) -> i32 {
         let mut m = [2, prefix, 0, 0, 0, 0, 0, 0]; // ifaddrmsg: AF_INET, prefix, flags, scope universe, index
         m[4..].copy_from_slice(&ifi.to_le_bytes());
-        rt(fd, ty, if ty == 20 { NEW } else { 1 | 4 }, &m, &[(2, &ip), (1, &ip)]) // IFA_LOCAL, IFA_ADDRESS
+        // delete by IFA_LOCAL only: with IFA_ADDRESS the kernel also matches the prefix length, and a
+        // /32 delete of a /24 address silently did nothing (found by tests/dhcp-renew.sh)
+        if ty == 20 { rt(fd, ty, NEW, &m, &[(2, &ip), (1, &ip)]) } else { rt(fd, ty, 1 | 4, &m, &[(2, &ip)]) }
     }
 
     fn apply(fd: i32, ifi: i32, l: &Lease, old: &mut [u8; 4]) {
@@ -247,7 +250,10 @@ mod run {
     }
 
     /// dhcpd: the recovery AP's DHCP server on wlan0
-    pub fn server_main() -> i32 {
+    /// argv[1]: lease seconds (default 3600; tests/dhcp-renew.sh uses a short one)
+    pub fn server_main(argv: &[&[u8]]) -> i32 {
+        let secs = argv.get(1).map_or(0, |a| sys::num(a) as u32);
+        let secs = if secs == 0 { 3600 } else { secs };
         let ifi = nl::run::ifindex(b"wlan0");
         let pkt = sys::socket(17, 2 | sys::SOCK_CLOEXEC, 0x0008);
         let mut sa = [0u8; 20];
@@ -264,7 +270,7 @@ mod run {
             let n = sys!(207, pkt, r.as_mut_ptr(), r.len(), 0x40, 0, 0);
             if n <= 0 { continue; }
             let Some(p) = udp_to(&r[..n as usize], 67) else { continue };
-            let Some((k, mac)) = serve(p, &mut macs, &mut b[28..]) else { continue };
+            let Some((k, mac)) = serve(p, &mut macs, &mut b[28..], secs) else { continue };
             let f = ip_udp(&mut b, SERVER, 67, k);
             sa[12..18].copy_from_slice(&mac);
             sys!(206, pkt, b.as_ptr(), f, 0, sa.as_ptr(), 20);

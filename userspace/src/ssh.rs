@@ -341,8 +341,7 @@ mod run {
     }
 
     pub fn main(argv: &[&[u8]]) -> i32 {
-        let num = |a: &[u8]| a.iter().take_while(|c| c.is_ascii_digit()).fold(0u32, |v, &c| v * 10 + (c - b'0') as u32);
-        let port = argv.get(1).map_or(22, |a| num(a)) as u16;
+        let port = argv.get(1).map_or(22, |a| sys::num(a)) as u16;
         let hk = argv.get(2).copied().unwrap_or(b"/etc/dropbear/dropbear_ed25519_host_key\0");
         let ak = argv.get(3).copied().unwrap_or(b"/root/.ssh/authorized_keys\0");
         let mut f = [0u8; 128];

@@ -174,3 +174,10 @@ The `po wificaps` applet reads nl80211's extended feature bitmap over generic ne
   - `initrd.zst` is 1,085,440 bytes, 34 % below the 1,648,128 of v0.11.0.
   - Gates: `ssh-interop` 15/15; `containers`, `recovery-ap` and `recovery-ble` (Mac) pass.
   - `recovery-ap-phone` could not run: the phone dropped off USB mid-test. Its AP code (`wpaap`, `dhcpd`) has not changed since v0.13.1, where that gate passed. The phone tests now time out instead of hanging.
+
+## DHCP renewal, checked without the router (2026-12-09)
+The home router's lease is long, so `dhcpc` had never renewed on hardware. `tests/dhcp-renew.sh` (host and CI) runs `dhcpd 60` and `dhcpc` as riscv64 under qemu-user on a veth pair. `dhcpd` takes the lease length as an argument; the default stays 3600 s.
+
+The test found a real bug: the address stayed after the lease ran out. `dhcpc` deleted it as /32 with `IFA_ADDRESS`, and the kernel then also matches the prefix length, so the delete of the /24 address did nothing. That affected lease expiry, a NAK, and a change of address. Deletes now carry only `IFA_LOCAL`.
+
+All three checks pass: bound after 1 s, the address held past the 60 s lease with the server up, and the address dropped once the server was gone.
