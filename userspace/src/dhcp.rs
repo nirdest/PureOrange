@@ -20,7 +20,8 @@ pub fn msg(b: &mut [u8], ty: u8, xid: u32, mac: &[u8; 6], ciaddr: [u8; 4], req: 
     let mut o = 240;
     let mut opt = |b: &mut [u8], t: u8, v: &[u8]| { b[o] = t; b[o + 1] = v.len() as u8; b[o + 2..o + 2 + v.len()].copy_from_slice(v); o += 2 + v.len(); };
     opt(b, 53, &[ty]);
-    if let Some((ip, server)) = req { opt(b, 50, &ip); opt(b, 54, &server); }
+    // server 0.0.0.0: INIT-REBOOT (RFC 2131 4.3.2), the cached address without a server id
+    if let Some((ip, server)) = req { opt(b, 50, &ip); if server != [0; 4] { opt(b, 54, &server); } }
     opt(b, 55, &[1, 3, 6, 51, 54]);
     b[o] = 255;
     300 // BOOTP minimum, padded with zeros
@@ -92,6 +93,26 @@ pub fn opt(p: &[u8], t: u8) -> Option<&[u8]> {
         i += 2 + v.len();
     }
     None
+}
+
+/// an nl80211 PORT_AUTHORIZED (125) event for interface `ifi` among these netlink messages
+pub fn authorized(m: &[u8], ifi: i32) -> bool {
+    let mut o = 0;
+    while o + 20 <= m.len() {
+        let len = u32::from_le_bytes([m[o], m[o + 1], m[o + 2], m[o + 3]]) as usize;
+        if len < 20 || o + len > m.len() { return false; }
+        if m[o + 16] == 125 {
+            let mut a = o + 20;
+            while a + 4 <= o + len {
+                let (al, at) = (u16::from_le_bytes([m[a], m[a + 1]]) as usize, u16::from_le_bytes([m[a + 2], m[a + 3]]));
+                if al < 4 || a + al > o + len { break; }
+                if at == 3 && al == 8 && i32::from_le_bytes([m[a + 4], m[a + 5], m[a + 6], m[a + 7]]) == ifi { return true; }
+                a += (al + 3) & !3;
+            }
+        }
+        o += (len + 3) & !3;
+    }
+    false
 }
 
 /// an RTM_DELADDR notification for `ip` on interface `ifi` among these netlink messages
@@ -171,6 +192,35 @@ mod tests {
         assert_eq!((l.ty, l.ip, l.prefix, l.router, l.ndns, l.dns[1], l.secs), (ACK, [192, 168, 1, 8], 24, [192, 168, 1, 1], 2, [8, 8, 8, 8], 3600));
         assert!(parse(udp_to(&r[..f], 68).unwrap(), 8, &MAC).is_none()); // other xid
     }
+    #[test]
+    fn port_authorized() {
+        // nlmsghdr, genl header (cmd 125), NL80211_ATTR_IFINDEX = 3
+        let mut m = [0u8; 28];
+        m[..4].copy_from_slice(&28u32.to_le_bytes());
+        m[16] = 125;
+        m[20..28].copy_from_slice(&[8, 0, 3, 0, 3, 0, 0, 0]);
+        assert!(authorized(&m, 3));
+        assert!(!authorized(&m, 4));
+        m[16] = 46;
+        assert!(!authorized(&m, 3));
+        assert!(!authorized(&m[..25], 3));
+    }
+
+    #[test]
+    fn init_reboot() {
+        // REQUEST for a cached address without a server id: dhcpd ACKs its own assignment, NAKs another
+        let (mut b, mut out, mut macs) = ([0u8; 300], [0u8; 300], [[0u8; 6]; 11]);
+        let n = msg(&mut b, DISCOVER, 9, &MAC, [0; 4], None);
+        serve(&b[..n], &mut macs, &mut out, 3600).unwrap();
+        let n = msg(&mut b, REQUEST, 9, &MAC, [0; 4], Some(([192, 168, 4, 10], [0; 4])));
+        assert!(opt(&b[..n], 54).is_none());
+        let k = serve(&b[..n], &mut macs, &mut out, 3600).unwrap().0;
+        assert_eq!(parse(&out[..k], 9, &MAC).unwrap().ty, ACK);
+        let n = msg(&mut b, REQUEST, 9, &MAC, [0; 4], Some(([192, 168, 4, 99], [0; 4])));
+        let k = serve(&b[..n], &mut macs, &mut out, 3600).unwrap().0;
+        assert_eq!(parse(&out[..k], 9, &MAC).unwrap().ty, NAK);
+    }
+
     #[test]
     fn deladdr() {
         // RTM_DELADDR for 192.168.1.8 on ifindex 3: header, ifaddrmsg, IFA_ADDRESS, IFA_LOCAL
@@ -276,6 +326,21 @@ mod run {
         sys::kmsg(b"PO-NET ", &m[..k + 1]);
     }
 
+    /// write the cached address (0.0.0.0 clears it) atomically; only if /apps/state can exist
+    fn save(path: &[u8; 48], ip: [u8; 4]) {
+        if sys!(34, sys::AT_FDCWD, b"/apps/state\0".as_ptr(), 0o700) < 0 && sys::open(b"/apps/state\0", sys::O_RDONLY | sys::O_CLOEXEC, 0) < 0 { return; }
+        let mut t = [0u8; 52];
+        let n = path.iter().position(|&c| c == 0).unwrap_or(48);
+        t[..n].copy_from_slice(&path[..n]);
+        t[n..n + 4].copy_from_slice(b".new");
+        let f = sys::open(&t, sys::O_WRONLY | sys::O_CREAT | sys::O_TRUNC | sys::O_CLOEXEC, 0o600);
+        if f < 0 { return; }
+        let ok = sys::write_all(f, &ip);
+        sys!(82, f); // fsync: a torn write must not leave garbage for the next boot
+        sys::close(f);
+        if ok { sys::rename(&t, &path[..]); }
+    }
+
     /// "a.b.c.d", NUL-padded
     fn dotted(a: &[u8; 4]) -> [u8; 16] {
         let mut o = [0u8; 16];
@@ -347,12 +412,24 @@ mod run {
         snl[0] = 16; // AF_NETLINK
         snl[8] = 0x10;
         sys::bind(evfd, &snl);
+        // nl80211 PORT_AUTHORIZED: ask the moment the station can pass frames, not on the 1 s grid
+        let mlme = nl::run::nl80211().map_or(-1, |(fd, _)| if nl::run::join_mlme(fd) { fd } else { -1 });
         if ifi <= 0 || pkt < 0 || rtfd < 0 { sys::kmsg(b"PO-DHCP ", b"no interface"); return 1; }
+        // the last address, kept on the SD apps region: next boot asks for it first (INIT-REBOOT);
+        // the server confirms or refuses it, so a stale entry costs only the short window below
+        let mut cpath = [0u8; 48];
+        let pre = b"/apps/state/dhcp-";
+        cpath[..pre.len()].copy_from_slice(pre);
+        cpath[pre.len()..pre.len() + ifname.len().min(16)].copy_from_slice(&ifname[..ifname.len().min(16)]);
+        let mut cached = [0u8; 4];
+        let mut cb = [0u8; 8];
+        if sys::read_file(&cpath, &mut cb) == 4 { cached.copy_from_slice(&cb[..4]); }
         let (mut b, mut r) = ([0u8; 600], [0u8; 2048]);
         let mut cur = [0u8; 4];
         let mut xb = [0u8; 4];
-        // state: 0 discover, 1 requesting (offer in hand), 2 bound, 3 renewing
+        // state: 0 discover, 1 requesting (offer in hand), 2 bound, 3 renewing, 4 init-reboot
         let (mut st, mut lease, mut due, mut wait, mut tries) = (0u8, Lease::default(), 0u64, 1u64, 0u32);
+        if cached != [0; 4] { st = 4; }
         let mut xid = 0u32;
         loop {
             let now = sys::now();
@@ -363,6 +440,7 @@ mod run {
                         addr(rtfd, 21, ifi, cur, 32); cur = [0; 4]; st = 0; tries = 0;
                     }
                     1 if tries >= 4 => { sys::kmsg(b"PO-DHCP ", b"no ack, discover again"); st = 0; tries = 0; }
+                    4 if tries >= 3 => { sys::kmsg(b"PO-DHCP ", b"cached address unanswered, discover"); st = 0; tries = 0; }
                     _ => {}
                 }
                 // one xid per exchange, kept across retransmits: a reply slower than the retry interval
@@ -371,25 +449,37 @@ mod run {
                 let n = match st {
                     0 => msg(&mut b[28..], DISCOVER, xid, &mac, [0; 4], None),
                     1 => msg(&mut b[28..], REQUEST, xid, &mac, [0; 4], Some((lease.ip, lease.server))),
+                    4 => msg(&mut b[28..], REQUEST, xid, &mac, [0; 4], Some((cached, [0; 4]))),
                     _ => msg(&mut b[28..], REQUEST, xid, &mac, cur, None), // renew: ciaddr only
                 };
                 let f = ip_udp(&mut b, if st == 3 { cur } else { [0; 4] }, 68, n);
                 sys!(206, pkt, b.as_ptr(), f, 0, sa.as_ptr(), 20);
+                if st == 0 && tries < 8 { sys::kmsg(b"PO-DHCP tx discover ", &[b'0' + tries as u8]); }
                 tries += 1;
                 // every second until bound, as udhcpc -T 1: the first DISCOVERs go out before wpasta has
                 // associated and are lost (a 2-4 s backoff cost 3 s to PO-NET in the v0.13.0 soak)
                 wait = if st == 3 { 10 } else { 1 };
                 due = now + wait;
             }
-            let w = sys::poll_in(&[pkt, sig, evfd], Some(due.saturating_sub(sys::now()).max(1)));
+            let w = sys::poll_in(&[pkt, sig, evfd, mlme], Some(due.saturating_sub(sys::now()).max(1)));
+            if w > 0 && w & 8 != 0 {
+                let mut e = [0u8; 4096];
+                let n = sys::read(mlme, &mut e);
+                if n > 0 && (st == 0 || st == 4) && authorized(&e[..n as usize], ifi) {
+                    sys::kmsg(b"PO-DHCP ", b"port authorized, asking now");
+                    tries = 0; due = 0;
+                    if cached != [0; 4] { st = 4; } // the cached-address window counts from here
+                }
+                if w & 7 == 0 { continue; }
+            }
             if w > 0 && w & 2 != 0 { return 0; }
             if w > 0 && w & 4 != 0 {
                 let mut e = [0u8; 2048];
                 let n = sys::read(evfd, &mut e);
                 // our bound address deleted by someone else (not us: we zero cur first): start over now
                 if n > 0 && (st == 2 || st == 3) && cur != [0; 4] && lost(&e[..n as usize], ifi, cur) {
-                    sys::kmsg(b"PO-DHCP ", b"address dropped, discover again");
-                    cur = [0; 4]; st = 0; tries = 0; due = 0;
+                    sys::kmsg(b"PO-DHCP ", b"address dropped, ask for it again");
+                    cached = cur; cur = [0; 4]; st = 4; tries = 0; due = 0;
                 }
                 if w & 1 == 0 { continue; }
             }
@@ -403,14 +493,26 @@ mod run {
                     sys::kmsg(b"PO-DHCP offer after discovers=", &d);
                     lease = l; st = 1; tries = 0; due = 0;
                 }
-                (1 | 3, ACK) => {
+                (1 | 3 | 4, ACK) => {
                     let server = lease.server;
                     lease = l;
                     if lease.server == [0; 4] { lease.server = server; }
                     apply(rtfd, ifi, &lease, &mut cur, metric);
                     st = 2; tries = 0;
                     due = sys::now() + (lease.secs as u64 / 2).max(30);
+                    if lease.ip != cached { save(&cpath, lease.ip); cached = lease.ip; }
+                    // gratuitous ARP: a peer that gave up on this address during the reboot (macOS
+                    // marks it down for 20 s) takes it back at once (measured: 0.45 s, not 20 s)
+                    let mut a = sa;
+                    a[2..4].copy_from_slice(&[0x08, 0x06]); // ETH_P_ARP
+                    let mut g = [0u8; 28];
+                    g[..8].copy_from_slice(&[0, 1, 8, 0, 6, 4, 0, 1]); // Ethernet, IPv4, request
+                    g[8..14].copy_from_slice(&mac);
+                    g[14..18].copy_from_slice(&lease.ip);
+                    g[24..28].copy_from_slice(&lease.ip);
+                    sys!(206, pkt, g.as_ptr(), 28, 0, a.as_ptr(), 20);
                 }
+                (4, NAK) => { sys::kmsg(b"PO-DHCP ", b"cached address refused, discover"); save(&cpath, [0; 4]); cached = [0; 4]; st = 0; tries = 0; due = 0; }
                 (1 | 3, NAK) => { if cur != [0; 4] { addr(rtfd, 21, ifi, cur, 32); cur = [0; 4]; } st = 0; tries = 0; due = 0; }
                 _ => {}
             }

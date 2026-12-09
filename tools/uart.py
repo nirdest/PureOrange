@@ -93,6 +93,48 @@ def type_boot(u, slot=None, args=""):
     return True
 
 
+LAST_IP = os.path.expanduser("~/.cache/pureorange/ip")   # the board's Wi-Fi address, set by hand (not in git)
+
+
+def e2e_start(ip):
+    """kernel start -> first verified SSH command (host key from board/known_hosts, key auth,
+    exit 0), measured by a child process; fresh TCP attempts every 100 ms decide when to try ssh,
+    so the number does not ride on SYN retransmits. Started at kernel start: the client keeps
+    trying through the boot, as an impatient owner would. LAST_IP: the board's Wi-Fi address."""
+    return subprocess.Popen([sys.executable, __file__, "--e2e", ip], stdout=subprocess.PIPE, text=True), time.monotonic()
+
+
+def e2e_finish(job, t_kernel, out, wait=20):
+    p, t_start = job
+    try:
+        r = p.communicate(timeout=wait)[0].split()
+    except subprocess.TimeoutExpired:
+        p.kill(); p.communicate(); return
+    if r:
+        out["e2e"] = round(float(r[0]) + (t_start - t_kernel), 3)
+        out["e2e_try"] = r[1:]
+    out["e2e_start"] = round(t_start - t_kernel, 2)
+
+
+def e2e_child(ip):
+    t0, tries = time.monotonic(), []
+    while time.monotonic() < t0 + 60:
+        t = time.monotonic()
+        try:
+            socket.create_connection((ip, 22), timeout=0.3).close()
+        except OSError:
+            time.sleep(max(0, 0.1 - (time.monotonic() - t)))
+            continue
+        r = subprocess.run(["ssh", "-o", "UserKnownHostsFile=board/known_hosts", "-o", "StrictHostKeyChecking=yes",
+                            "-o", "BatchMode=yes", "-o", "ConnectTimeout=2", f"root@{ip}",
+                            "cat /proc/sys/kernel/random/boot_id"], capture_output=True, stdin=subprocess.DEVNULL)
+        tries.append(f"{t - t0:.2f}:{r.returncode}")
+        if r.returncode == 0 and len(r.stdout.strip()) == 36:
+            print(f"{time.monotonic() - t0:.3f}", *tries)
+            return
+        time.sleep(0.1)
+
+
 def main():
     label = sys.argv[1] if len(sys.argv) > 1 else "boot"
     settle, measure = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (0, 0)
@@ -114,6 +156,7 @@ def main():
     if not type_boot(u, os.environ.get("PO_SLOT"), args.strip()):   # PO_SLOT: trial; slot file unchanged
         sys.exit(f"U-Boot did not answer a command; sent reset; see {log}")
     t["kernel"] = u.wait(b"Starting kernel", 30)
+    job = e2e_start(open(LAST_IP).read().strip()) if t["kernel"] and os.path.exists(LAST_IP) else None
     k = u.mark                       # kmsg markers below may print during probes or measure
     t["ready"] = u.wait(b"PO-READY", 60, since=k)
     if t["ready"]:
@@ -128,6 +171,8 @@ def main():
             ip = u.buf[u.mark:u.buf.find(b" ", u.mark)].decode()
             if os.environ.get("PO_IPFILE"):                 # host-side work during a long PO_FINAL
                 open(os.environ["PO_IPFILE"], "w").write(ip)
+            if job:
+                e2e_finish(job, u.t0 + t["kernel"], t)
             t["ssh"] = subprocess.call(["ssh", "-o", "UserKnownHostsFile=board/known_hosts",
                                         "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
                                         "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
@@ -166,4 +211,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--e2e"]:
+        e2e_child(sys.argv[2])
+    else:
+        main()

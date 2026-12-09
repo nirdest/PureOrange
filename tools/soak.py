@@ -5,7 +5,7 @@ The last cycle lets autoboot run into stock. usage: tools/po soak [N=100]
 """
 import gzip, json, os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from uart import Uart, STOP, type_boot, stock_back
+from uart import Uart, STOP, type_boot, stock_back, e2e_start, e2e_finish, LAST_IP
 
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-soak{n}.log"
@@ -23,10 +23,12 @@ for i in range(n + 1):
     if not u.wait(b"Autoboot in", 30) or not u.wait(b"=> ", 10, poke=STOP):
         u.send("reset")                            # never leave U-Boot sitting at a prompt
         r["fail"] = "no prompt"; runs.append(r); continue
-    if not type_boot(u):
+    if not type_boot(u, os.environ.get("PO_SLOT"), os.environ.get("PO_ARGS", "")):   # PO_SLOT: soak a trial slot
         r["fail"] = "u-boot sync"; runs.append(r); continue
     k = u.wait(b"Starting kernel", 30)
     m = u.mark
+    ip = open(LAST_IP).read().strip() if k and os.path.exists(LAST_IP) else None   # see uart.e2e_start
+    job = e2e_start(ip) if ip else None
     rdy = u.wait(b"PO-READY uptime=", 60, since=m)
     r["ready_s"] = float(u.buf[u.mark:u.buf.find(b"s", u.mark)]) if rdy else None
     net = u.wait(b"PO-NET ip=", 30, since=m) and u.wait(b"uptime=", 2)
@@ -35,6 +37,8 @@ for i in range(n + 1):
     if not (k and rdy and net) or r["wdt"]:
         r["fail"] = "kernel" if not k else "ready" if not rdy else "net" if not net else "wdt"
     else:
+        if job:
+            e2e_finish(job, u.t0 + k, r, 15)
         u.send("reboot -f")
     runs.append(r)
     print(i, r, flush=True)
@@ -42,10 +46,13 @@ for i in range(n + 1):
 final = runs.pop() if runs and "stock" in runs[-1] else {"stock": False}
 ok = [r for r in runs if "fail" not in r]
 ready = sorted(r["ready_s"] for r in ok); net = sorted(r["net_s"] for r in ok)
+e2e_s = sorted(r["e2e"] for r in ok if "e2e" in r)
 summary = {"date": time.strftime("%Y-%m-%d"), "label": f"soak{n}", "boots": n, "pass": len(ok),
            "fail": [r for r in runs if "fail" in r], "stock_back": final["stock"],
            "ready_s_median": ready[len(ready) // 2] if ready else None, "ready_s_max": max(ready, default=None),
-           "net_s_median": net[len(net) // 2] if net else None, "net_s_max": max(net, default=None)}
+           "net_s_median": net[len(net) // 2] if net else None, "net_s_max": max(net, default=None),
+           "ssh_cmd_s_median": round(e2e_s[len(e2e_s) // 2], 2) if e2e_s else None,
+           "ssh_cmd_s_max": round(max(e2e_s), 2) if e2e_s else None, "ssh_cmd_n": len(e2e_s)}
 print(json.dumps(summary))
 with open("results/measurements.jsonl", "a") as f:
     f.write(json.dumps(summary) + "\n")

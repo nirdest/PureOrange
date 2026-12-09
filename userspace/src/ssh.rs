@@ -353,7 +353,7 @@ mod run {
         sys!(208, l, 1, 2, &one as *const u32, 4); // SO_REUSEADDR
         let mut sa = [0u8; 16];
         sa[..4].copy_from_slice(&[2, 0, (port >> 8) as u8, port as u8]);
-        if sys::bind(l, &sa) < 0 || sys::listen(l, 8) < 0 { log(b"cannot listen"); return 1; }
+        if sys::bind(l, &sa) < 0 || sys::listen(l, 64) < 0 { log(b"cannot listen"); return 1; }
         let sig = sys::signalfd(&[17, sys::SIGTERM]); // SIGCHLD
         let mut live = 0;
         loop {

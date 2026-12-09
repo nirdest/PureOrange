@@ -86,8 +86,15 @@ pub fn main(envp: &[*const u8]) -> i32 {
     wait(spawn(&[b"/bin/ip\0", b"link\0", b"set\0", b"lo\0", b"up\0"], env));
     // Ethernet, if cabled, is the fallback path (metric 100; Wi-Fi stays the uplink). Routes of a
     // link without carrier are skipped, so a dropped Wi-Fi with a live lease does not black-hole
-    let f = sys::open(b"/proc/sys/net/ipv4/conf/all/ignore_routes_with_linkdown\0", sys::O_WRONLY | sys::O_CLOEXEC, 0);
-    if f >= 0 { sys::write_all(f, b"1"); sys::close(f); }
+    // two interfaces on one subnet (ADR 0035): each answers ARP only for its own address
+    // (arp_ignore 1, arp_announce 2); otherwise a peer may cache the Ethernet MAC for the Wi-Fi
+    // address and lose the board when the cable goes
+    for (k, v) in [(&b"/proc/sys/net/ipv4/conf/all/ignore_routes_with_linkdown\0"[..], b"1"),
+                   (b"/proc/sys/net/ipv4/conf/all/arp_ignore\0", b"1"),
+                   (b"/proc/sys/net/ipv4/conf/all/arp_announce\0", b"2")] {
+        let f = sys::open(k, sys::O_WRONLY | sys::O_CLOEXEC, 0);
+        if f >= 0 { sys::write_all(f, v); sys::close(f); }
+    }
     let e = sys::open(b"/sys/class/net/eth0\0", sys::O_RDONLY | sys::O_CLOEXEC, 0);
     if e >= 0 {
         sys::close(e);

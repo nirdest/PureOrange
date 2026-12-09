@@ -35,7 +35,7 @@ ap() {
 	log "AP ssid=PureOrange"
 }
 mkdir -p /run/wifi && chown 65534:65534 /run/wifi && chmod 700 /run/wifi
-for i in $(seq 40); do [ -e /sys/class/net/$wl ] && break; sleep 0.5; done
+for i in $(seq 400); do [ -e /sys/class/net/$wl ] && break; sleep 0.05; done   # wpasta as soon as the firmware is up
 log "WLAN dev=$wl"; ip link set $wl up
 down=0 mode=sta t=0
 # po.ap (test only): open the access point at once

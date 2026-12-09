@@ -3,7 +3,9 @@
 # Env changes stay in RAM (no saveenv).
 # bootargs belong to the image; the safety-critical ones (clk_ignore_unused, WDT open timeout,
 # panic reboot) are built into the kernel (rv2.config). ${po_args}: host experiments.
-setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=7 printk.time=1 ${po_args}
+# loglevel=5: warnings and PO-* markers reach the 115200 baud console, info lines stay in dmesg;
+# printing them all held kernel start -> SSH command at 3.7 s, without them 2.15 s (ADR 0036).
+setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=5 printk.time=1 ${po_args}
 echo "PO slot=${slot}"
 setenv ok 0
 # imxtract checks each part's sha256 (verify defaults to on) and sets filesize. booti sizes

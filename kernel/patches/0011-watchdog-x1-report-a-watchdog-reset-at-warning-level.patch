@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: pureorange <pureorange@localhost>
+Date: Wed, 9 Dec 2026 23:29:15 +0000
+Subject: [PATCH] watchdog: x1: report a watchdog reset at warning level
+
+PureOrange boots with loglevel=5: printing every info line to the 115200
+baud console held kernel start -> SSH command at 3.69 s (median of 5),
+loglevel=5 brings it to 2.15 s. The reset reason is still read off the
+console by tools/soak.py, so it moves from info to warning; the normal
+"not because of" line stays at info.
+---
+ drivers/watchdog/x1_wdt.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/watchdog/x1_wdt.c b/drivers/watchdog/x1_wdt.c
+index cad2c20b49..2ff9b2f0fc 100644
+--- a/drivers/watchdog/x1_wdt.c
++++ b/drivers/watchdog/x1_wdt.c
+@@ -653,7 +653,7 @@ static int spa_wdt_probe(struct platform_device *pdev)
+ 	/* check before the watchdog is initialized */
+ 	is_wdt_reset = spa_wdt_read(info, WDT_WSR);
+ 	if (is_wdt_reset)
+-		pr_info("System boots up because of SoC watchdog reset.\n");
++		pr_warn("System boots up because of SoC watchdog reset.\n");
+ 	else
+ 		pr_info("System boots up not because of SoC watchdog reset.\n");
+ 
