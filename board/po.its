@@ -4,7 +4,7 @@
 	#address-cells = <1>;
 	images {
 		kernel {
-			data = /incbin/("Image.zst");
+			data = /incbin/("Image.lz4");
 			type = "kernel"; arch = "riscv"; os = "linux"; compression = "none";
 			load = <0x11000000>; entry = <0x11000000>;
 			hash { algo = "sha256"; };

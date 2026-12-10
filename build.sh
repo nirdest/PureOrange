@@ -64,10 +64,12 @@ $O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/initramfs.list > initrd.cpio
 cp $O/arch/riscv/boot/Image Image
 cp $O/arch/riscv/boot/dts/ky/x1_orangepi-rv2.dtb rv2.dtb
 cp $O/.config config
-# zstd -19, single-threaded (byte-stable): booti unpacks the Image to kernel_addr_r via the
-# vendor env's kernel_comp_addr_r; the kernel unpacks the initrd (RD_ZSTD). Pad the initrd
-# to 512: the secrets cpio U-Boot appends must start 4-aligned, and the kernel skips zeros.
-zstd -19 -T1 --zstd=wlog=20 -qf Image -o Image.zst   # window 1 MB < kernel_comp_size
+# Kernel: LZ4 HC, independent 1 MB blocks, no frame CRC (U-Boot's lz4 reader): booti unpacks
+# it via the vendor env's kernel_comp_addr_r in 82 ms where zstd -19 took 261 ms, for 0.9 MB
+# (55 ms) more to read (ADR 0040). Initrd: zstd -19 single-threaded, the kernel unpacks it
+# (RD_ZSTD) off the Wi-Fi path. Pad the initrd to 512: the secrets cpio U-Boot appends must
+# start 4-aligned, and the kernel skips zeros.
+lz4 -9 -BI -B6 --no-frame-crc -qf Image Image.lz4
 zstd -19 -T1 -qf initrd.cpio -o initrd.zst && truncate -s %512 initrd.zst
 # Tailscale layer (ADR 0038): an uncompressed cpio holding /bin/ts and a zstd squashfs that
 # /bin/ts mounts; the kernel copies 5 MB instead of unpacking 25 MB before /init
@@ -80,5 +82,5 @@ $O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/tailscale.list > tailscale.cpi
 # pins its timestamp
 cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
 mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
-sha256sum Image initrd.cpio Image.zst initrd.zst tailscale.cpio rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
+sha256sum Image initrd.cpio Image.lz4 initrd.zst tailscale.cpio rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
 cat SHA256SUMS
