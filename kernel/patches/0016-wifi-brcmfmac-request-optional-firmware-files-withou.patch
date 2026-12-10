@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <po@localhost>
+Date: Thu, 10 Dec 2026 15:00:00 +0000
+Subject: [PATCH] wifi: brcmfmac: request optional firmware files without a
+ warning
+
+The CLM blob is an optional item (BRCMF_FW_REQF_OPTIONAL), and the driver
+already reports its absence ("no clm_blob available"). request_firmware()
+still printed "Direct firmware load for ...clm_blob failed with error -2"
+at warning level. On a 115200 baud console that line takes 10 ms, and it
+is printed from the firmware-load path that the Wi-Fi bring-up waits for.
+Use firmware_request_nowarn() for optional items, as the board-specific
+lookups above already do.
+---
+ drivers/net/wireless/broadcom/brcm80211/brcmfmac/firmware.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/firmware.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/firmware.c
+index 09d2f2dc2b..abde0886df 100644
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/firmware.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/firmware.c
+@@ -666,6 +666,9 @@ static int brcmf_fw_request_firmware(const struct firmware **fw,
+ 	}
+ 
+ fallback:
++	/* an optional file (the CLM blob) may be absent: no warning for it */
++	if (cur->flags & BRCMF_FW_REQF_OPTIONAL)
++		return firmware_request_nowarn(fw, cur->path, fwctx->dev);
+ 	return request_firmware(fw, cur->path, fwctx->dev);
+ }
+ 
