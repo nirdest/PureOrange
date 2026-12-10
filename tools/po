@@ -22,8 +22,8 @@ other() { [ "$1" = a ] && echo b || echo a; }   # a fresh board gets a first
 # last: tools/po try trials only a slot whose pair is complete and intact. Never the slot file.
 install_slot() {
 	ssh "$PO_SSH" "sudo -n sh -c 'install -d -m 700 /boot/po && cd /boot/po && rm -f $1.ok \
-	  && mv $2/po.itb $1.itb && mv $2/po.scr $1.scr && mv $2/ts.sqfs $1.ts && chown root:root $1.* && chmod 600 $1.* \
-	  && sha256sum $1.itb $1.scr $1.ts > $1.ok && cat $1.ok'"
+	  && mv $2/po.itb $1.itb && mv $2/po.scr $1.scr && rm -f $1.ts && { [ ! -e $2/ts.sqfs ] || mv $2/ts.sqfs $1.ts; } && chown root:root $1.* && chmod 600 $1.* \
+	  && sha256sum $1.itb $1.scr \$(ls $1.ts 2>/dev/null) > $1.ok && cat $1.ok'"
 }
 case "${1:-}" in
 image)  # the host's own arch: tests/containers.sh caches an amd64 debian, which a plain build reuses
@@ -65,9 +65,11 @@ pull)   # $2 = tag (>= v0.4.1, signed for that tag): the board (stock) downloads
         cur=$(active); new=$(other "$cur")
         scp -q release/allowed_signers "$PO_SSH:/tmp/po_allowed_signers"
         ssh "$PO_SSH" "set -e; trap 'rm -f /tmp/po_allowed_signers' EXIT; rm -rf /tmp/po-up; mkdir /tmp/po-up; cd /tmp/po-up
-          for f in po.itb po.scr ts.sqfs SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
+          for f in po.itb po.scr SHA256SUMS SHA256SUMS.sig; do curl -fsSL -o \$f https://github.com/nirdest/PureOrange/releases/download/$tag/\$f; done
           ssh-keygen -Y verify -f /tmp/po_allowed_signers -I pureorange-release -n pureorange-$tag -s SHA256SUMS.sig < SHA256SUMS
-          grep -E ' (po.itb|po.scr|ts.sqfs)\$' SHA256SUMS | sha256sum -c"
+          grep -E ' (po.itb|po.scr)\$' SHA256SUMS | sha256sum -c
+          # v0.20.0 on: the Tailscale image beside the FIT (ADR 0043)
+          if grep -q ' ts.sqfs\$' SHA256SUMS; then curl -fsSL -o ts.sqfs https://github.com/nirdest/PureOrange/releases/download/$tag/ts.sqfs; grep ' ts.sqfs\$' SHA256SUMS | sha256sum -c; fi"
         install_slot "$new" /tmp/po-up
         echo "release $tag in slot $new (active: $cur); tools/po try to trial and promote it" ;;
 try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi, accepts SSH and

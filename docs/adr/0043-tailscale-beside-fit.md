@@ -30,4 +30,4 @@ Since ADR 0038 the FIT has carried a 5 MB zstd squashfs holding tailscaled. U-Bo
 
 - **Small cost after kernel start:** kernel start → SSH went from 1.26 s to 1.33 s. It is within the spread of earlier runs and is not yet explained.
 - **Tailscale timing:** `PO-TS ip=` at 5.9 s uptime.
-- **Compatibility:** releases before this one have no `ts.sqfs`. `pull` of an older tag still works, because its slot `.ok` lists only the itb and scr.
+- **Compatibility:** releases before this one have no `ts.sqfs`. `pull` fetches it only when the signed `SHA256SUMS` lists it, and `install_slot` treats it as optional, so pulling an older tag still installs a working slot.
