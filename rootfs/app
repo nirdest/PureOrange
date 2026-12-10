@@ -36,7 +36,11 @@ if ! grep -q " $R/dev " /proc/mounts; then
 	# network (ADR 0031): uid 1000 (and pasta, so every container) reaches the internet, not the
 	# LAN, the tailnet or link-local (prohibit routes in its own table; replies included)
 	ip rule add pref 100 uidrange 1000-1000 lookup 100
-	for n in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do ip route add prohibit $n table 100; done
+	for n in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 127.0.0.0/8; do ip route add prohibit $n table 100; done
+	# the board's own addresses (LAN, Ethernet, tailnet, loopback) sit in table local, which rule 0
+	# consults before any other: uid 1000 reached the board's sshd and metrics through them. Look
+	# local up after the uid rules (added first, so local delivery never lapses; ADR 0046)
+	ip rule add pref 500 lookup local && ip rule del pref 0 lookup local
 	# ...except DNS (port 53), wherever DHCP puts the resolver
 	ip rule add pref 99 uidrange 1000-1000 ipproto 17 dport 53 lookup main
 	ip rule add pref 99 uidrange 1000-1000 ipproto 6 dport 53 lookup main

@@ -22,8 +22,11 @@ echo "native: $(app podman run --rm --arch riscv64 alpine:3.22 uname -m < /dev/n
 # rootless: --privileged gets the container's own devices, never the board's block devices
 echo "devices: $(app podman run --rm --privileged --arch riscv64 alpine:3.22 sh -c 'ls /dev | grep -cE "mmcblk|nvme|mtd|loop"' < /dev/null)"
 echo "internet: $(app podman run --rm --arch riscv64 alpine:3.22 wget -qO- -T10 https://example.com < /dev/null 2>&1 | grep -o '<title>.*</title>')"
-# ADR 0031: the board's own sshd on its LAN address answers root, never a container
-echo "lan: $(app podman run --rm --arch riscv64 alpine:3.22 nc -w5 $IP 22 < /dev/null 2>&1 | grep -q SSH- && echo open || echo blocked)"
+# ADR 0031, 0046: no address of the board (Wi-Fi, Ethernet, tailnet, loopback, the gateway pasta
+# maps) answers a container on sshd or metrics. The Wi-Fi address alone passed by accident:
+# pasta copies it into the container, which then talks to itself
+A=$(ip -4 -o addr | awk '{print $4}' | cut -d/ -f1 | tr '\n' ' ')
+echo "lan: $(app podman run --rm --arch riscv64 alpine:3.22 sh -c "G=\$(ip route | awk '/default/{print \$3}'); for a in \$G $A; do for p in 22 9100; do nc -w3 \$a \$p </dev/null >/dev/null 2>&1 && echo HIT \$a:\$p; done; done" < /dev/null 2>&1 | grep -q HIT && echo open || echo blocked)"
 for a in amd64 arm64; do echo "$a: $(t app podman run --rm --arch $a alpine:3.22 uname -m)"; done
 app podman image prune -af > /dev/null < /dev/null
 echo "df: $(df -k /apps | tail -1)"; free | sed -n 2p

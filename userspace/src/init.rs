@@ -113,7 +113,9 @@ pub fn main(envp: &[*const u8]) -> i32 {
     // address and lose the board when the cable goes
     for (k, v) in [(&b"/proc/sys/net/ipv4/conf/all/ignore_routes_with_linkdown\0"[..], b"1"),
                    (b"/proc/sys/net/ipv4/conf/all/arp_ignore\0", b"1"),
-                   (b"/proc/sys/net/ipv4/conf/all/arp_announce\0", b"2")] {
+                   (b"/proc/sys/net/ipv4/conf/all/arp_announce\0", b"2"),
+                   // kernel pointers hidden even where a format would print them (ADR 0046)
+                   (b"/proc/sys/kernel/kptr_restrict\0", b"2")] {
         let f = sys::open(k, sys::O_WRONLY | sys::O_CLOEXEC, 0);
         if f >= 0 { sys::write_all(f, v); sys::close(f); }
     }
