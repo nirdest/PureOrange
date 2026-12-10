@@ -2,6 +2,8 @@
 """N consecutive PureOrange boots: PO -> reboot -f -> U-Boot -> PO, never through stock
 (its warm reboots hang ~1 in 4). Pass per boot: PO-READY and PO-NET, not a watchdog reset.
 The last cycle lets autoboot run into stock. usage: tools/po soak [N=100]
+env: PO_SLOT, PO_ARGS, PO_REBOOT (default "reboot -f"; e.g. "killall wpasta; sleep 1; reboot -f"
+leaves the access point first)
 """
 import gzip, json, os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
@@ -44,7 +46,7 @@ for i in range(n + 1):
     else:
         if job:
             e2e_finish(job, u.t0 + k, r, 15)
-        u.send("reboot -f"); r["reboot_at"] = time.monotonic() - u.t0
+        u.send(os.environ.get("PO_REBOOT", "reboot -f")); r["reboot_at"] = time.monotonic() - u.t0
     runs.append(r)
     print(i, r, flush=True)
 

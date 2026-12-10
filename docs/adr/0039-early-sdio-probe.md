@@ -31,3 +31,9 @@ With the host probing from 0.12 s, the Wi-Fi firmware download (0.37-0.50 s) now
 - Gates pass: `tests/recovery-ble.sh` (Bluetooth power timing changed) and `tests/recovery-ap.sh`.
 - **Known slow case is unchanged.** The first boot after a stock reboot still misses the hinted CONNECT (ADR 0038).
 - `jent_mod_init` (28 ms) still runs, because `BT` selects `CRYPTO_ECDH` and that pulls in the DRBG. It is no longer on the Wi-Fi path.
+
+## Addendum: SSH handshake and the first boot after stock
+- **SSH.** On a running board, `ssh root@board true` takes 0.14-0.15 s from the Mac, and Wi-Fi RTT is 4.5 ms. The rest is the client process and 2-3 round trips, so the board's sshd is not where the remaining 0.3 s between address and SSH command goes. sshd now sets `TCP_NODELAY` and sends its banner in one write. That is standard for an interactive server, but it showed no measurable change in the handshake.
+- **First boot after stock.** A soak that deauthenticates before each reboot (`PO_REBOOT="killall wpasta; sleep 1; reboot -f"`) still got answers to the hinted CONNECT (0.83-0.86 s to an address, 4/4). In the same run, boot 0, the first after stock, also answered.
+  - So the access point forgetting the station is not the cause, and the miss is intermittent.
+  - Stock drives the same chip with the vendor `bcmdhd` driver. Its state at handover is the remaining suspect. Normal PureOrange-only operation and cold boots do not go through that handover.

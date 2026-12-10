@@ -350,6 +350,9 @@ mod run {
         let l = sys::socket(2, 1 | sys::SOCK_CLOEXEC, 0); // AF_INET, SOCK_STREAM
         let one = 1u32;
         sys!(208, l, 1, 2, &one as *const u32, 4); // SO_REUSEADDR
+        // TCP_NODELAY (inherited by accepted sockets): each frame is one write, and Nagle held
+        // a small one back until the client's delayed ACK, during the handshake (ADR 0039)
+        sys!(208, l, 6, 1, &one as *const u32, 4);
         let mut sa = [0u8; 16];
         sa[..4].copy_from_slice(&[2, 0, (port >> 8) as u8, port as u8]);
         if sys::bind(l, &sa) < 0 || sys::listen(l, 64) < 0 { log(b"cannot listen"); return 1; }
@@ -387,8 +390,8 @@ mod run {
         let mut c = Conn { fd, ib: [0; MAXP + 64], il: 0, pk: [0; MAXP], pl: 0, ob: [0; MAXP + 64], cin: None, cout: None, deadline: sys::now() + 30 };
         let mut vs = [0u8; 20];
         vs[..VERSION.len()].copy_from_slice(VERSION);
-        sys::write_all(fd, VERSION);
-        sys::write_all(fd, b"\r\n");
+        vs[VERSION.len()..VERSION.len() + 2].copy_from_slice(b"\r\n");
+        sys::write_all(fd, &vs[..VERSION.len() + 2]); // one segment
         // client version line (other lines before it are allowed)
         let mut vc = [0u8; 256];
         let vcl;
