@@ -6,6 +6,7 @@
 
 mod ble;
 mod dhcp;
+mod dm;
 mod init;
 mod nl;
 mod wificaps;
@@ -34,6 +35,11 @@ unsafe extern "C" fn po_main(sp: *const usize) -> ! {
         b"init" => init::main(envp),
         b"blerecover" => ble::main(),
         b"wificaps" => wificaps::main(),
+        b"dmlinear" => {
+            let mut a: [&[u8]; 2] = [b""; 2];
+            for (i, p) in argv.iter().take(2).enumerate() { a[i] = sys::cstr(*p); }
+            dm::main(&a[..argc.min(2)])
+        }
         b"dhcpd" => {
             let mut a: [&[u8]; 2] = [b""; 2];
             for (i, &p) in argv.iter().take(2).enumerate() { a[i] = sys::cstr_z(p); }

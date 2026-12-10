@@ -1,14 +1,14 @@
 #!/bin/sh
-# Apps region on the SD card (ADR 0027): /etc/apps.map (from /boot/po/apps.cpio, written by
-# board/apps-setup.sh on stock) = byte offset on mmcblk0, size, ext4 UUID of one immutable
-# file on the stock root. The loop device is bounded to exactly those bytes (-S), and the
+# Apps region on the SD card (ADR 0027, 0047): /etc/apps.map (from /boot/po/apps.cpio, written
+# by board/apps-setup.sh on stock) = the ext4 UUID, then the byte runs on mmcblk0 of one
+# immutable file on the stock root. dmlinear joins exactly those runs into /dev/dm-0, and the
 # ext4 superblock seen through it must carry that UUID, or nothing is mounted.
-read off size uuid < /etc/apps.map 2>/dev/null || exit 0
+read uuid < /etc/apps.map 2>/dev/null || exit 0
 log() { echo "PO-APPS $*" > /dev/kmsg; }
 i=0; until [ -b /dev/mmcblk0 ]; do [ $((i += 1)) -le 50 ] || { log "no SD card"; exit 1; }; sleep 0.1; done
-losetup -o "$off" -S "$size" /dev/loop0 /dev/mmcblk0 || { log "losetup failed"; exit 1; }
-sb() { dd if=/dev/loop0 bs=1 skip=$1 count=$2 2>/dev/null | hexdump -ve '1/1 "%02x"'; }
+dmlinear /etc/apps.map || exit 1
+sb() { dd if=/dev/dm-0 bs=1 skip=$1 count=$2 2>/dev/null | hexdump -ve '1/1 "%02x"'; }
 if [ "$(sb 1080 2)" != 53ef ] || [ "$(sb 1128 16)" != "$(echo "$uuid" | tr -d -)" ]; then
-	losetup -d /dev/loop0; log "refused: no ext4 with the recorded UUID at the mapped offset"; exit 1
+	log "refused: no ext4 with the recorded UUID on the mapped runs"; exit 1
 fi
-mkdir -p /apps && mount -t ext4 -o noatime,nosuid,nodev /dev/loop0 /apps && log "mounted size=$size" || log "mount failed"
+mkdir -p /apps && mount -t ext4 -o noatime,nosuid,nodev /dev/dm-0 /apps && log "mounted size=$(($(cat /sys/block/dm-0/size) / 2048)) MiB" || log "mount failed"

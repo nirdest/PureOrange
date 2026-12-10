@@ -15,6 +15,7 @@ slink /bin/dhcpc po 0777 0 0
 slink /bin/dhcpd po 0777 0 0
 slink /bin/sshd po 0777 0 0
 slink /bin/wificaps po 0777 0 0
+slink /bin/dmlinear po 0777 0 0
 slink /init /bin/po 0777 0 0
 file /bin/measure ${PO_SRC}/rootfs/measure 0755 0 0
 dir /www 0755 0 0
