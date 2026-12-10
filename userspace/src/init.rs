@@ -15,6 +15,9 @@ fn cmdline_num(c: &[u8], key: &[u8]) -> Option<u64> {
 }
 fn has(c: &[u8], w: &[u8]) -> bool { c.windows(w.len()).any(|x| x == w) }
 
+/// /proc/net/route has a default route ("Destination" 00000000): DHCP bound on some interface
+fn has_default(t: &[u8]) -> bool { t.split(|&b| b == b'\n').skip(1).any(|l| l.split(|&b| b == b'\t').nth(1) == Some(b"00000000")) }
+
 fn cat(b: &mut [u8], parts: &[&[u8]]) -> usize {
     let mut l = 0;
     for p in parts { let k = p.len().min(b.len() - l); b[l..l + k].copy_from_slice(&p[..k]); l += k; }
@@ -48,6 +51,21 @@ fn mount(src: &[u8], dst: &[u8], fs: &[u8], data: &[u8]) {
 
 use sys::now;
 
+fn default_route() -> bool {
+    let mut t = [0u8; 2048];
+    let n = sys::read_file(b"/proc/net/route\0", &mut t);
+    n > 0 && has_default(&t[..n as usize])
+}
+
+/// "POT1" at SD sector 0x8000 (16 MiB): U-Boot's po_once boots PureOrange once and clears it
+fn arm() -> bool {
+    let f = sys::open(b"/dev/mmcblk0\0", sys::O_WRONLY | sys::O_CLOEXEC, 0);
+    let ok = f >= 0 && sys!(68, f, b"POT1".as_ptr(), 4, 0x8000 * 512) == 4 && sys!(82, f) == 0; // pwrite64, fsync
+    if f >= 0 { sys::close(f); }
+    sys::kmsg(b"PO-AUTO ", if ok { b"armed: the next boot is PureOrange" } else { b"arming failed" });
+    true // once: a failure is logged, not retried every second
+}
+
 pub fn main(envp: &[*const u8]) -> i32 {
     mount(b"dev\0", b"/dev\0", b"devtmpfs\0", b"");
     let mut env = [core::ptr::null::<u8>(); 16];
@@ -71,8 +89,12 @@ pub fn main(envp: &[*const u8]) -> i32 {
     let mut c = [0u8; 1024];
     let n = sys::read_file(b"/proc/cmdline\0", &mut c).max(0) as usize;
     let c = &c[..n];
-    // experimental boots always return to stock: there is no way to disable it
-    let deadline = now() + cmdline_num(c, b"po.reboot=").unwrap_or(90);
+    // bench boots (typed at U-Boot) return to stock after 90 s. An unattended boot through the
+    // SD try-once flag (po.auto, ADR 0042) stays, and re-arms the flag once it is healthy, so
+    // the next power-on boots PureOrange again; one that dies first lands in stock
+    let auto = has(c, b"po.auto");
+    let deadline = match cmdline_num(c, b"po.reboot=") { Some(n) => now() + n, None if auto => u64::MAX, None => now() + 90 };
+    let mut armed = !auto;
     let wdt = if has(c, b"po.nowdt") { -1 } else { sys::open(b"/dev/watchdog\0", sys::O_WRONLY | sys::O_CLOEXEC, 0) };
     if wdt >= 0 {
         let t: i32 = 15;
@@ -115,7 +137,7 @@ pub fn main(envp: &[*const u8]) -> i32 {
     loop {
         let t = now();
         if t >= deadline { break; }
-        sys::poll_in(&[sig], Some((deadline - t).min(5)));
+        sys::poll_in(&[sig], Some((deadline - t).min(if armed { 5 } else { 1 })));
         if wdt >= 0 { sys::write(wdt, b"\0"); }
         let mut si = [0u8; 128];
         while sys::read(sig, &mut si) > 0 {}
@@ -129,6 +151,7 @@ pub fn main(envp: &[*const u8]) -> i32 {
         }
         // a dead sshd comes back, at most every 5 s
         if sshd <= 0 && now() >= sshd_next { sshd = spawn(&[b"/bin/sshd\0"], env); sshd_next = now() + 5; }
+        if !armed && sshd > 0 && default_route() { armed = arm(); }
     }
     sys::kmsg(b"PO: auto reboot", b"");
     // the feeder is frozen from here; the apps region is flushed and unmounted before reboot
@@ -150,6 +173,8 @@ mod tests {
         let c = b"console=ttyS0 po.reboot=1450 po.slot=a";
         assert_eq!(cmdline_num(c, b"po.reboot="), Some(1450));
         assert_eq!(cmdline_num(b"po.reboot=x", b"po.reboot="), None);
+        assert!(!has_default(b"Iface\tDestination\tGateway\nwlan0\t0001A8C0\t00000000\n"));
+        assert!(has_default(b"Iface\tDestination\tGateway\nwlan0\t00000000\t0101A8C0\n"));
         assert_eq!(cmdline_num(b"quiet", b"po.reboot="), None);
         assert!(has(b"a po.nowdt b", b"po.nowdt") && !has(b"a b", b"po.nowdt"));
     }

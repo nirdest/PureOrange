@@ -101,6 +101,24 @@ def type_boot(u, slot=None, args=""):
 
 
 LAST_IP = os.path.expanduser("~/.cache/pureorange/ip")   # the board's Wi-Fi address, set by hand (not in git)
+FLAG = "dd of=/dev/mmcblk0 bs=512 seek=32768 count=1 2>/dev/null; sync"   # the try-once sector (ADR 0042)
+PO_SSH_OPTS = ["-o", "UserKnownHostsFile=board/known_hosts", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
+
+
+def reboot_any(arm=False):
+    """Reboot the board from whichever OS runs. The try-once flag is cleared (or, with arm, set)
+    first: a bench boot stops at U-Boot anyway, and the autoboot after it must land in stock."""
+    data = "printf POT1 |" if arm else "dd if=/dev/zero bs=512 count=1 2>/dev/null |"
+    if subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], f"sudo -n sh -c '{data} {FLAG}'"],
+                       stderr=subprocess.DEVNULL) == 0:
+        subprocess.Popen(["ssh", os.environ["PO_SSH"], "sudo -n systemctl reboot"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return "stock"
+    ip = open(LAST_IP).read().strip()
+    if subprocess.call(["ssh", *PO_SSH_OPTS, f"root@{ip}",
+                        f"{data} {FLAG}; (trap '' HUP; sleep 1; reboot -f) </dev/null >/dev/null 2>&1 &"]) == 0:
+        return "pureorange"
+    sys.exit("board unreachable over SSH (stock and PureOrange): check the UART")
 
 
 def e2e_start(ip):
@@ -156,8 +174,7 @@ def main():
     os.makedirs("results/uart", exist_ok=True)
     log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-{label}.log"
     u = Uart(os.environ["PO_UART"], log)
-    subprocess.Popen(["ssh", os.environ["PO_SSH"], "sudo -n systemctl reboot"],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    reboot_any()
     t = {}
     t["spl"] = u.wait(b"U-Boot SPL", 360)   # a hung stock shutdown: its WDT fires late
     # stop keys from the SPL banner on: with bootdelay=0 U-Boot checks for one only once (ADR 0042)
@@ -228,5 +245,9 @@ def main():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--e2e"]:
         e2e_child(sys.argv[2])
+    elif sys.argv[1:2] == ["--stock"]:            # tools/po stock: leave PureOrange for stock
+        if subprocess.call(["ssh", "-o", "ConnectTimeout=5", os.environ["PO_SSH"], "true"], stderr=subprocess.DEVNULL) != 0:
+            reboot_any()
+            sys.exit(0 if stock_back() else "stock did not come back")
     else:
         main()

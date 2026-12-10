@@ -7,13 +7,12 @@ leaves the access point first)
 """
 import gzip, json, os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from uart import Uart, STOP, type_boot, stock_back, e2e_start, e2e_finish, LAST_IP
+from uart import Uart, STOP, type_boot, stock_back, e2e_start, e2e_finish, LAST_IP, reboot_any
 
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-soak{n}.log"
 u = Uart(os.environ["PO_UART"], log)
-subprocess.Popen(["ssh", os.environ["PO_SSH"], "sudo -n systemctl reboot"],
-                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+reboot_any()
 runs, t_end = [], None
 for i in range(n + 1):
     r = {"i": i, "spl": u.wait(b"U-Boot SPL", 360 if i == 0 else 150)}

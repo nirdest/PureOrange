@@ -43,3 +43,15 @@ First BootROM byte → verified SSH command, unattended (`tools/po auto`):
   - an unarmed reset boots stock;
   - UART still stops U-Boot;
   - `tools/po sd-env restore` puts the vendor env back.
+
+## Addendum: PureOrange as the default
+- **`init` on a `po.auto` boot.** There is no 90 s return to stock unless `po.reboot=` is given.
+  - Once sshd runs and a default route exists, `init` writes `POT1` back to sector 0x8000 itself, with `pwrite` and `fsync`, and logs `PO-AUTO armed`.
+  - Bench boots typed at U-Boot carry no `po.auto` and never touch the flag.
+- **Bench.** `uart.reboot_any()` reboots from whichever OS runs, and clears the flag first, or sets it for `auto`.
+  - `tools/po` commands that write from stock leave PureOrange first (`need_stock`). `tools/po stock` does only that.
+- **Tested:**
+  - `tools/po auto 3`: the harness armed only the first boot, and each next one came from PureOrange's own `PO-AUTO armed`. BootROM → SSH 5.38 / 5.46 / 5.47 s, then the final cleared reboot landed in stock.
+  - **Death before health:** `reboot -f` typed right after `PO-READY` on an unattended boot. There was no `PO-AUTO armed`, no second `PO once`, and the next boot was stock.
+  - `recovery-ap` and `recovery-ble` pass with the new stop handling.
+- **Trade-off.** A build that hangs *after* arming cycles PureOrange → watchdog → PureOrange. It is reachable between cycles, and the UART stop still works. Stock stays on the card as the recovery OS.

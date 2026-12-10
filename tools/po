@@ -7,9 +7,13 @@ cd "$(dirname "$0")/.."
 [ -f local.env ] && { set -a; . ./local.env; set +a; }
 IMG=localhost/pureorange-build
 AGE_KEY=${PO_AGE_KEY:-$HOME/.config/pureorange/age.key}   # never in the repo
+# Slots, secrets and the apps region are written from stock: once PureOrange boots by default
+# (ADR 0042) the board may be in it, so leave it first (flag cleared, reboot, wait for stock)
+need_stock() { ssh -o ConnectTimeout=5 "$PO_SSH" true 2>/dev/null || python3 tools/uart.py --stock; }
 # Active slot on the board: a, b, or empty on a fresh board (no slot file). Anything else, or
 # an ssh failure, aborts before anything is written.
 active() {
+	need_stock >&2
 	v=$(ssh "$PO_SSH" "sudo -n sh -c 'if [ -e /boot/po/slot ]; then cat /boot/po/slot; else echo slot=; fi'")
 	case $v in slot=a|slot=b|slot=) echo "${v#slot=}" ;; *) echo "bad /boot/po/slot: '$v'" >&2; exit 1 ;; esac
 }
@@ -34,13 +38,15 @@ deploy) # FIT + script into the inactive slot (or $2, never the active one). Dev
         scp -q out/po.itb out/po.scr "$PO_SSH:/tmp/po-up/"
         install_slot "$new" /tmp/po-up
         echo "deployed to slot $new (active: ${cur:-none}); tools/po try to trial and promote it" ;;
-secrets) # decrypt secrets/device.env.age in the container, stream the cpio to the board (root-only);
+stock)  need_stock ;;   # leave PureOrange for stock (flag cleared)
+secrets) need_stock  # decrypt secrets/device.env.age in the container, stream the cpio to the board (root-only);
         # set -o pipefail is not POSIX: write to a temp name and rename only if both ends succeeded
         podman run --rm -v "$PWD:/src" -v po-work:/work -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets.sh \
           | ssh "$PO_SSH" "sudo -n sh -c 'umask 077; cat > /boot/po/secrets.cpio.new && [ -s /boot/po/secrets.cpio.new ]'"
         ssh "$PO_SSH" "sudo -n sh -c 'cpio -it < /boot/po/secrets.cpio.new 2>/dev/null | grep -q authorized_keys && mv /boot/po/secrets.cpio.new /boot/po/secrets.cpio'"
         echo "secrets.cpio installed" ;;
 apps-setup) # once per board: the SD apps region of ADR 0027 ($2 = size in MiB, default 1024)
+        need_stock
         ssh "$PO_SSH" "sudo -n sh -s ${2:-}" < board/apps-setup.sh ;;
 secrets-set) # $2 = KEY, raw value on stdin: printf %s "$pass" | tools/po secrets-set WIFI_PSK
         podman run --rm -i -v "$PWD:/src" -v "$AGE_KEY:/key:ro" $IMG sh /src/rootfs/secrets-set.sh "${2:?usage: tools/po secrets-set KEY < value}" ;;

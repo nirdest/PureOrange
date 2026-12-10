@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
 """N unattended PureOrange boots through the SD env's try-once flag (ADR 0042): nothing is typed
-at U-Boot. Each boot is armed first (stock, then PureOrange over SSH), U-Boot clears the flag and
-boots the active slot; the last reboot is not armed and lands in stock. Times from the first
+at U-Boot. The harness arms the first boot; after that PureOrange must re-arm itself once healthy
+(PO-AUTO armed) and the harness only reboots it. The last reboot clears the flag: stock. Times from the first
 BootROM byte ("try sd"), the closest the bench gets to power-on. usage: tools/po auto [N=5]
 """
 import json, os, statistics, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from uart import Uart, stock_back, e2e_start, e2e_finish, LAST_IP
+from uart import Uart, stock_back, e2e_start, e2e_finish, LAST_IP, reboot_any
 
-ARM = "printf POT1 | dd of=/dev/mmcblk0 bs=512 seek=32768 2>/dev/null; sync"   # sector 16 MiB
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 5
 log = f"results/uart/{time.strftime('%Y%m%d-%H%M%S')}-auto{n}.log"
 u = Uart(os.environ["PO_UART"], log)
 ip = open(LAST_IP).read().strip()
 po = ["ssh", "-o", "UserKnownHostsFile=board/known_hosts", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", f"root@{ip}"]
-if subprocess.call(["ssh", os.environ["PO_SSH"], f"sudo -n sh -c '{ARM}' && sudo -n systemctl reboot"]) != 0:
-    sys.exit("could not arm from stock")
+reboot_any(arm=True)
 runs = []
 for i in range(n + 1):
     r = {"i": i}
@@ -35,11 +33,15 @@ for i in range(n + 1):
     e2e_finish(job, u.t0 + k, r, 15)
     if "e2e" in r:
         r["rom_ssh"] = round(r["rom_kernel"] + r["e2e"], 2)
-    arm = ARM + "; " if i < n - 1 else ""
-    if subprocess.call(po + [f"{arm}(trap '' HUP; sleep 1; reboot -f) </dev/null >/dev/null 2>&1 &"]) != 0:
-        u.send(f"{arm}reboot -f")               # UART fallback
+    r["self_armed"] = bool(u.wait(b"PO-AUTO armed", 15, since=m))
+    if i == n - 1:
+        reboot_any()                            # flag cleared: the next boot is stock
+    elif subprocess.call(po + ["(trap '' HUP; sleep 1; reboot -f) </dev/null >/dev/null 2>&1 &"]) != 0:
+        u.send("reboot -f")                     # UART fallback
     runs.append(r); print(r, flush=True)
-done = [r for r in runs if "rom_ssh" in r]
+    if not r["self_armed"] and i < n - 1:
+        print("PureOrange did not re-arm itself: the next boot will be stock", flush=True)
+done = [r for r in runs if "rom_ssh" in r and r.get("self_armed")]
 s = {"date": time.strftime("%Y-%m-%d"), "label": f"auto{n}", "boots": n, "pass": len(done),
      "stock_back": runs[-1].get("stock")}
 for key in ("rom_kernel", "net_s", "e2e", "rom_ssh"):
