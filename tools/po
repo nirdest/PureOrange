@@ -22,7 +22,8 @@ install_slot() {
 	  && sha256sum $1.itb $1.scr > $1.ok && cat $1.ok'"
 }
 case "${1:-}" in
-image)  podman build -t $IMG -f Containerfile . ;;
+image)  # the host's own arch: tests/containers.sh caches an amd64 debian, which a plain build reuses
+        podman build --platform linux/$(podman info --format '{{.Host.Arch}}') -t $IMG -f Containerfile . ;;
 shell)  podman run -it --rm -v "$PWD:/src" -v po-work:/work -w /work/linux $IMG bash ;;
 build)  podman run --rm -v "$PWD:/src" -v po-work:/work $IMG sh /src/build.sh ;;
 deploy) # FIT + script into the inactive slot (or $2, never the active one). Device-neutral.

@@ -5,7 +5,7 @@ First target: **Orange Pi RV2** (SpacemiT K1 / "Ky X1", 8× X60 RISC-V, 2 GB RAM
 
 Status: **Phase I done** (v0.5.0: vendor kernel + stable 6.6.164). Next: an own SD card with its own bootloader, mainline, verified application layers and OTA. Goals and phases in [ROADMAP.md](ROADMAP.md).
 - It boots from verified A/B FIT slots into a root that lives only in RAM.
-- It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and runs a host-key-checked SSH command about 1.8 s after kernel start (soak median, client trying from kernel start; Wi-Fi address at 1.42 s, ADR 0036).
+- It has DVFS, tickless idle, thermal, a watchdog and Wi-Fi, and runs a host-key-checked SSH command about 1.5 s after kernel start (soak median, client trying from kernel start; Wi-Fi address at 1.16 s, ADR 0036, 0038).
 - It passed 100/100, then 20/20 after the M7 kernel trim, consecutive boots, and returns to stock by itself.
 - Releases are signed and published only when CI (amd64) reproduces the laptop's (arm64) bytes. Secrets live in git only age-encrypted.
 - It serves Prometheus metrics on port 9100 (unprivileged CGI).
@@ -14,7 +14,7 @@ Status: **Phase I done** (v0.5.0: vendor kernel + stable 6.6.164). Next: an own 
 |---|---|---|
 | Kernel `Image` | 34.5 MB (+22.8 MB initrd) | **4.9 MB** (+3.6 MB initrd with Wi-Fi, SSH, metrics) |
 | Kernel start → userspace | ~33 s (to graphical) | **0.97 s** |
-| Kernel start → IP / SSH command | — | **1.42 s** median IP (`PO-NET`); **1.82 s** median verified SSH command, max 2.13 s (soak 10, ADR 0036; was 7.4 s to an IP) |
+| Kernel start → IP / SSH command | — | **1.16 s** median IP (`PO-NET`); **1.52 s** median verified SSH command (soak 10, ADR 0036, 0038; was 7.4 s to an IP) |
 | Idle IRQs / temperature | 597/s, 52.9 °C | **29/s, 40.75 °C avg / 41.0 °C max** (onboard Wi-Fi, ADR 0018) |
 | Reboots in a row | 1 in 4 warm reboots hang | **100/100**, then **20/20** after the M7 trim |
 | RAM, MemTotal − MemAvailable | ~470 MiB (with services) | **36 MB** (about 23 MB actually allocated; the rest is the kernel's free-page reserve) |

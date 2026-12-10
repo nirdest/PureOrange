@@ -69,10 +69,16 @@ cp $O/.config config
 # to 512: the secrets cpio U-Boot appends must start 4-aligned, and the kernel skips zeros.
 zstd -19 -T1 --zstd=wlog=20 -qf Image -o Image.zst   # window 1 MB < kernel_comp_size
 zstd -19 -T1 -qf initrd.cpio -o initrd.zst && truncate -s %512 initrd.zst
-$O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/tailscale.list | zstd -19 -T1 -q > tailscale.zst && truncate -s %512 tailscale.zst
+# Tailscale layer (ADR 0038): an uncompressed cpio holding /bin/ts and a zstd squashfs that
+# /bin/ts mounts; the kernel copies 5 MB instead of unpacking 25 MB before /init
+rm -rf ts.d && mkdir ts.d && cp /work/rv/tailscaled ts.d/ && ln -s tailscaled ts.d/tailscale
+# timestamps: SOURCE_DATE_EPOCH (exported above) sets them all; -processors 1: byte-stable
+mksquashfs ts.d ts.sqfs -noappend -quiet -all-root -no-xattrs -no-progress -comp zstd -Xcompression-level 19 -processors 1
+rm -r ts.d && touch -c -d @$KERNEL_EPOCH ts.sqfs
+$O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/tailscale.list > tailscale.cpio && truncate -s %512 tailscale.cpio && rm ts.sqfs
 # one FIT per slot: kernel + initrd + dtb, each sha256-checked by bootm; SOURCE_DATE_EPOCH
 # pins its timestamp
 cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
 mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
-sha256sum Image initrd.cpio Image.zst initrd.zst tailscale.zst rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
+sha256sum Image initrd.cpio Image.zst initrd.zst tailscale.cpio rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
 cat SHA256SUMS

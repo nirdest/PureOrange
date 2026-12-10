@@ -5,7 +5,9 @@
 # panic reboot) are built into the kernel (rv2.config). ${po_args}: host experiments.
 # loglevel=5: warnings and PO-* markers reach the 115200 baud console, info lines stay in dmesg;
 # printing them all held kernel start -> SSH command at 3.7 s, without them 2.15 s (ADR 0036).
-setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=5 printk.time=1 ${po_args}
+# driver_async_probe: Ethernet (0.27 s of PHY setup) and the SD/SDIO hosts (0.17 s) probe beside
+# the other initcalls; /bin/apps and /bin/wifi wait for their devices (ADR 0038).
+setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=5 printk.time=1 driver_async_probe=x1_emac,sdhci-ky ${po_args}
 echo "PO slot=${slot}"
 setenv ok 0
 # imxtract checks each part's sha256 (verify defaults to on) and sets filesize. booti sizes

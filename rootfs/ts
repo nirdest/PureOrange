@@ -7,6 +7,9 @@ until ip route | grep -q ^default; do sleep 1; done
 # quiet: while offline every try prints "send failed" and the shell reports the timeout
 until (timeout 15 ntpd -n -q -p 162.159.200.1 -p 216.239.35.0) >/dev/null 2>&1; do sleep 2; done
 log "TIME $(date -u +%FT%TZ)"
+# the binary lives in a read-only squashfs (ADR 0038): pages come in as they are used
+mkdir -p /opt/ts && losetup -r /dev/loop1 /lib/ts.sqfs && mount -t squashfs -o ro /dev/loop1 /opt/ts || { log "TS squashfs mount failed"; exit 1; }
+PATH=/opt/ts:$PATH
 S=/run/tailscaled.sock
 [ -s /etc/ts.key ] || { log "TS no auth key (tools/po secrets-set TS_AUTHKEY)"; exit 0; }
 # its log stays in RAM, off the console (a one-time login URL must not reach the UART logs)

@@ -1,4 +1,5 @@
-# P3 layer: Tailscale (extra-small box: tailscaled and the CLI in one binary) and its start script
-file /bin/tailscaled /work/rv/tailscaled 0755 0 0
-slink /bin/tailscale tailscaled 0777 0 0
+# P3 layer (ADR 0038): Tailscale (extra-small box: tailscaled and the CLI in one binary) in a
+# zstd squashfs that /bin/ts mounts, and its start script
+dir /lib 0755 0 0
+file /lib/ts.sqfs /src/out/ts.sqfs 0444 0 0
 file /bin/ts ${PO_SRC}/rootfs/ts 0755 0 0

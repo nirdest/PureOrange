@@ -14,9 +14,9 @@
 			type = "ramdisk"; arch = "riscv"; os = "linux"; compression = "none";
 			hash { algo = "sha256"; };
 		};
-		/* P3 layer: tailscaled, a second zstd cpio appended to the initrd by po.cmd */
+		/* P3 layer: /bin/ts and tailscaled in a squashfs, a second cpio appended by po.cmd */
 		tailscale {
-			data = /incbin/("tailscale.zst");
+			data = /incbin/("tailscale.cpio");
 			type = "ramdisk"; arch = "riscv"; os = "linux"; compression = "none";
 			hash { algo = "sha256"; };
 		};
