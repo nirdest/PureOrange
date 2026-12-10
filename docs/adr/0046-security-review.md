@@ -33,7 +33,7 @@
    - `MemTotal` −7 MB.
 3. **Open. Owner's choice, or later work:**
    - **Metrics on all interfaces, without auth.** Counters only, nothing secret; reachable from the LAN and the tailnet.
-   - **sshd connection slots.** One LAN host holding 8 pre-auth connections locks the owner out for 30 s at a time. A per-source cap would fix it.
+   - **sshd connection slots: fixed.** One LAN host could hold all 8 pre-auth slots and lock the owner out for 30 s at a time. Now one IPv4 source gets at most 4. On the board, a 5th connection from one host was reset while 4 were held, and `ssh-interop` passes 15/15.
    - **No KASLR.** riscv `RANDOMIZE_BASE` needs a seed from the bootloader, and the vendor U-Boot gives none.
    - **No netfilter.** The exposure is two TCP ports and WireGuard; the container isolation is routing-based.
    - **The UART console is a root shell.** That means physical access is root, by design, for recovery.

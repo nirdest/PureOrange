@@ -41,6 +41,11 @@ impl<'a> W<'a> {
     pub fn str(&mut self, s: &[u8]) -> &mut Self { self.u32(s.len() as u32).raw(s) }
 }
 
+/// a free slot, and fewer than half of all slots held by `ip`
+fn admit(kids: &[(isize, [u8; 4])], ip: [u8; 4]) -> bool {
+    kids.iter().any(|k| k.0 == 0) && kids.iter().filter(|k| k.0 != 0 && k.1 == ip).count() < kids.len() / 2
+}
+
 /// does a comma-separated name-list contain `name`
 pub fn has(list: &[u8], name: &[u8]) -> bool { list.split(|&c| c == b',').any(|x| x == name) }
 
@@ -170,6 +175,16 @@ pub fn sign(seed: &[u8; 32], h: &[u8; 32], out: &mut [u8; 83]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn admit_caps_one_source() {
+        let a = [10, 0, 0, 1];
+        let mut k = [(0isize, [0u8; 4]); 8];
+        for i in 0..4 { assert!(admit(&k, a)); k[i] = (i as isize + 1, a); }
+        assert!(!admit(&k, a));             // half the slots: no more for this source
+        assert!(admit(&k, [10, 0, 0, 2]));  // another host still gets in
+        for i in 4..8 { k[i] = (i as isize + 1, [10, 0, 0, i as u8]); }
+        assert!(!admit(&k, [10, 0, 0, 9])); // all slots taken
+    }
     #[test]
     fn reader_bounds() {
         let b = [0, 0, 0, 5, b'a'];
@@ -357,7 +372,9 @@ mod run {
         sa[..4].copy_from_slice(&[2, 0, (port >> 8) as u8, port as u8]);
         if sys::bind(l, &sa) < 0 || sys::listen(l, 64) < 0 { log(b"cannot listen"); return 1; }
         let sig = sys::signalfd(&[17, sys::SIGTERM]); // SIGCHLD
-        let mut live = 0;
+        // live sessions: child pid and peer IPv4. One source gets at most half the slots, so a
+        // single LAN host holding pre-auth connections cannot lock the owner out (ADR 0046)
+        let mut kids = [(0isize, [0u8; 4]); 8];
         loop {
             let w = sys::poll_in(&[l, sig], None);
             if w > 0 && w & 2 != 0 {
@@ -365,14 +382,19 @@ mod run {
                 while sys::read(sig, &mut si) > 0 {
                     if si[0] == sys::SIGTERM as u8 { return 0; }
                 }
-                while sys!(260, -1isize, 0, 1, 0) > 0 { live -= 1; } // wait4(-1, WNOHANG)
+                loop { // wait4(-1, WNOHANG)
+                    let p = sys!(260, -1isize, 0, 1, 0);
+                    if p <= 0 { break; }
+                    for k in kids.iter_mut() { if k.0 == p { k.0 = 0; } }
+                }
             }
             if w <= 0 || w & 1 == 0 { continue; }
             let mut pa = [0u8; 16];
             let mut pl = 16u32;
             let c = sys!(242, l, pa.as_mut_ptr(), &mut pl as *mut u32, sys::O_CLOEXEC) as i32;
             if c < 0 { continue; }
-            if live >= 8 { sys::close(c); continue; } // ponytail: 8 connections; enough for one owner and the bench
+            let ip = [pa[4], pa[5], pa[6], pa[7]];
+            if !admit(&kids, ip) { sys::close(c); continue; }
             let pid = sys!(220, 17, 0, 0, 0, 0);
             if pid == 0 {
                 sys::close(l);
@@ -380,7 +402,7 @@ mod run {
                 session(c, &seed, &pubk, ak, &pa[4..8]);
                 sys::exit(0);
             }
-            if pid > 0 { live += 1; }
+            if pid > 0 { if let Some(k) = kids.iter_mut().find(|k| k.0 == 0) { *k = (pid, ip); } }
             sys::close(c);
         }
     }
