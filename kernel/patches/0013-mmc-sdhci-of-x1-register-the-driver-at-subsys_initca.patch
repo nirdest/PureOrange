@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <po@localhost>
+Date: Thu, 10 Dec 2026 13:00:00 +0000
+Subject: [PATCH 13/14] mmc: sdhci-of-x1: register the driver at
+ subsys_initcall_sync
+
+As a module_platform_driver the host registered at device level, after
+crypto self-tests, USB, thermal and cpufreq: 0.29 s into boot. The
+onboard AP6256 Wi-Fi hangs off this host, so its 100 ms power-sequence
+delay, SDIO tuning and firmware download all started late, and wlan0
+appeared at 0.70 s. The driver needs only the MMC core and the PMIC
+regulators, both subsys_initcall, so register it right after them. A
+supplier that is not ready defers the probe as before.
+---
+ drivers/mmc/host/sdhci-of-x1.c | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/mmc/host/sdhci-of-x1.c b/drivers/mmc/host/sdhci-of-x1.c
+index 310d3d00ad..1f705d475f 100644
+--- a/drivers/mmc/host/sdhci-of-x1.c
++++ b/drivers/mmc/host/sdhci-of-x1.c
+@@ -1904,7 +1904,22 @@ static struct platform_driver ky_sdhci_driver = {
+ 	.remove_new	= ky_sdhci_remove,
+ };
+ 
+-module_platform_driver(ky_sdhci_driver);
++/*
++ * Register right after the MMC core and the PMIC regulators (both subsys_initcall),
++ * not at device level behind crypto, USB and cpufreq: the SDIO Wi-Fi and the SD card
++ * start their (async) probe about 200 ms earlier. A missing supplier defers the probe.
++ */
++static int __init ky_sdhci_init(void)
++{
++	return platform_driver_register(&ky_sdhci_driver);
++}
++subsys_initcall_sync(ky_sdhci_init);
++
++static void __exit ky_sdhci_exit(void)
++{
++	platform_driver_unregister(&ky_sdhci_driver);
++}
++module_exit(ky_sdhci_exit);
+ 
+ MODULE_DESCRIPTION("SDHCI platform driver for Ky");
+ MODULE_LICENSE("GPL v2");

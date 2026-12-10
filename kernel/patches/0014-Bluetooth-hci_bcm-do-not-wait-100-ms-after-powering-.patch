@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <po@localhost>
+Date: Thu, 10 Dec 2026 13:01:00 +0000
+Subject: [PATCH 14/14] Bluetooth: hci_bcm: do not wait 100 ms after powering
+ the chip off
+
+bcm_gpio_set_power() sleeps 100-120 ms "for the device to power on and
+come out of reset" on every call, also when it turns the chip off.
+bcm_serdev_probe() powers it off and bcm_open() powers it on again, so a
+serdev probe took 253 ms on the Orange Pi RV2. The kernel waits for all
+async probes before it starts /init, so this probe set when /init ran.
+Hold the chip off (BT_REG_ON low) for 10 ms, enough for a reset, and keep
+the full wait only after powering it on.
+---
+ drivers/bluetooth/hci_bcm.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
+index b06cb1256f..cf4253b975 100644
+--- a/drivers/bluetooth/hci_bcm.c
++++ b/drivers/bluetooth/hci_bcm.c
+@@ -297,8 +297,11 @@ static int bcm_gpio_set_power(struct bcm_device *dev, bool powered)
+ 					       dev->supplies);
+ 	}
+ 
+-	/* wait for device to power on and come out of reset */
+-	usleep_range(100000, 120000);
++	/* wait for device to power on and come out of reset; held off, 10 ms is a reset */
++	if (powered)
++		usleep_range(100000, 120000);
++	else
++		usleep_range(10000, 12000);
+ 
+ 	dev->res_enabled = powered;
+ 

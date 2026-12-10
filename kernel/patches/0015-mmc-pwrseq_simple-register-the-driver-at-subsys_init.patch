@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <po@localhost>
+Date: Thu, 10 Dec 2026 13:30:00 +0000
+Subject: [PATCH] mmc: pwrseq_simple: register the driver at subsys_initcall
+
+sdhci-of-x1 now registers at subsys_initcall_sync (previous patch), but
+the SDIO host's mmc-pwrseq-simple was still a device-level driver, so the
+host's first probe returned -EPROBE_DEFER at 0.125 s and ran again only at
+0.256 s, after pwrseq_simple registered. Register the power sequence one
+level before the hosts that use it.
+---
+ drivers/mmc/core/pwrseq_simple.c | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/mmc/core/pwrseq_simple.c b/drivers/mmc/core/pwrseq_simple.c
+index df9588503a..04412446b6 100644
+--- a/drivers/mmc/core/pwrseq_simple.c
++++ b/drivers/mmc/core/pwrseq_simple.c
+@@ -158,5 +158,16 @@ static struct platform_driver mmc_pwrseq_simple_driver = {
+ 	},
+ };
+ 
+-module_platform_driver(mmc_pwrseq_simple_driver);
++/* before subsys_initcall_sync hosts (sdhci-of-x1) look their power sequence up */
++static int __init mmc_pwrseq_simple_init(void)
++{
++	return platform_driver_register(&mmc_pwrseq_simple_driver);
++}
++subsys_initcall(mmc_pwrseq_simple_init);
++
++static void __exit mmc_pwrseq_simple_exit(void)
++{
++	platform_driver_unregister(&mmc_pwrseq_simple_driver);
++}
++module_exit(mmc_pwrseq_simple_exit);
+ MODULE_LICENSE("GPL v2");
