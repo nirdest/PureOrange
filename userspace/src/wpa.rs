@@ -194,17 +194,18 @@ mod run {
         let mut b = [0u8; 8192];
         'outer: loop {
             let net = &nets[i % count];
-            // the learned access point first, once: a stale BSSID or channel costs 3 s, then a full scan
+            // the learned access point first, once: a stale BSSID or channel costs 1 s, then a full scan
             let h = hint.filter(|h| h.ssid_len == net.ssid_len && h.ssid[..h.ssid_len] == net.ssid[..net.ssid_len]);
             if h.is_some() { hint = None; } else { i += 1; }
             let r = connect(cmd, fam, ifi, net, h.as_ref());
             if r != 0 { log(b"connect refused"); sys::sleep(2); continue; }
             log(if h.is_some() { b"connect sent (hint)" } else { b"connect sent" });
-            // association, then the firmware's handshake; give up after 20 s (3 s on a hint)
+            // association, then the firmware's handshake; give up after 20 s, or 1 s on a hint:
+            // hinted ones answer in 0.15-0.2 s, and after a stock reboot one sometimes never answers
             let mut authorized = false;
             let mut bssid = [0u8; 6];
             loop {
-                let w = sys::poll_in(&[ev, sig], Some(if authorized { 3600 } else if h.is_some() { 3 } else { 20 }));
+                let w = sys::poll_in_ms(&[ev, sig], Some(if authorized { 3_600_000 } else if h.is_some() { 1000 } else { 20_000 }));
                 if w & 2 != 0 { disconnect(cmd, fam, ifi); nl::run::flush_ipv4(ifi); log(b"stopped"); return 0; }
                 if w <= 0 {
                     if authorized { continue; }

@@ -17,6 +17,11 @@ for i in range(n + 1):
     r = {"i": i, "spl": u.wait(b"U-Boot SPL", 360 if i == 0 else 150)}
     if not r["spl"]:
         r["fail"] = "no SPL"; runs.append(r); break
+    # reboot -f resets in ~0.3 s; a wedged one is reset by the watchdog 15 s later. WSR (the
+    # driver's "because of SoC watchdog reset") read 0 after 2 of 3 forced WDT resets: time it
+    prev = runs[-1] if runs else {}
+    if "reboot_at" in prev and r["spl"] - prev.pop("reboot_at") > 5:
+        prev["wdt"] = True; prev["fail"] = "wdt"; print(i - 1, "reboot -f needed the watchdog", flush=True)
     if i == n:                                     # done: let autoboot go to stock
         r["stock"] = stock_back(); runs.append(r)
         break
@@ -39,7 +44,7 @@ for i in range(n + 1):
     else:
         if job:
             e2e_finish(job, u.t0 + k, r, 15)
-        u.send("reboot -f")
+        u.send("reboot -f"); r["reboot_at"] = time.monotonic() - u.t0
     runs.append(r)
     print(i, r, flush=True)
 

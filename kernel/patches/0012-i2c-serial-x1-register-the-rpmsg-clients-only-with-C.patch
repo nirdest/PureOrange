@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PureOrange <po@localhost>
+Date: Thu, 10 Dec 2026 00:18:00 +0000
+Subject: [PATCH] i2c, serial: x1: register the rpmsg clients only with
+ CONFIG_RPMSG
+
+Without CONFIG_RPMSG, register_rpmsg_driver() is a stub that does
+WARN_ON(1). Both vendor drivers register their remote-CPU rpmsg client
+unconditionally, so every boot printed two full WARNING splats
+(rpmsg_ruart_client_init, rpmsg_i2c_client_init), about 3 KB on the
+115200 baud console before /init. Build the rpmsg clients, and the
+remote-CPU platform drivers that only their probe registers, only when
+rpmsg exists. Measured (soak 10): /init at 0.78 s, was 1.10 s; SSH
+command 1.84 s after kernel start, was 2.17 s.
+---
+ drivers/i2c/busses/i2c-x1.c | 4 +++-
+ drivers/tty/serial/pxa_x1.c | 2 ++
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/i2c/busses/i2c-x1.c b/drivers/i2c/busses/i2c-x1.c
+index ad0c00258e..ec3bb16db8 100644
+--- a/drivers/i2c/busses/i2c-x1.c
++++ b/drivers/i2c/busses/i2c-x1.c
+@@ -41,7 +41,7 @@ struct instance_data {
+ 	struct ky_i2c_dev *ky_i2c;
+ };
+ 
+-static unsigned long long private_data[2];
++static unsigned long long private_data[2] __maybe_unused;
+ static const struct of_device_id r_ky_i2c_dt_match[];
+ #endif
+ 
+@@ -2104,6 +2104,7 @@ subsys_initcall(ky_i2c_init);
+ module_exit(ky_i2c_exit);
+ 
+ #ifdef CONFIG_SOC_KY_X1
++#if IS_ENABLED(CONFIG_RPMSG)
+ static const struct of_device_id r_ky_i2c_dt_match[] = {
+ 	{ .compatible = "ky,x1-i2c-rcpu", .data =(void *)&private_data[0] },
+ 	{}
+@@ -2181,6 +2182,7 @@ static struct rpmsg_driver rpmsg_i2c_client = {
+ };
+ module_rpmsg_driver(rpmsg_i2c_client);
+ #endif
++#endif
+ 
+ MODULE_LICENSE("GPL v2");
+ MODULE_ALIAS("platform:i2c-ky-x1");
+diff --git a/drivers/tty/serial/pxa_x1.c b/drivers/tty/serial/pxa_x1.c
+index dff514d836..3b84343cfc 100644
+--- a/drivers/tty/serial/pxa_x1.c
++++ b/drivers/tty/serial/pxa_x1.c
+@@ -2418,6 +2418,7 @@ module_init(serial_pxa_init);
+ module_exit(serial_pxa_exit);
+ 
+ #ifdef CONFIG_SOC_KY_X1
++#if IS_ENABLED(CONFIG_RPMSG)
+ static struct platform_driver r_serial_pxa_driver = {
+ 	.probe = serial_pxa_probe,
+ 	.remove = serial_pxa_remove,
+@@ -2489,3 +2490,4 @@ static struct rpmsg_driver rpmsg_ruart_client = {
+ };
+ module_rpmsg_driver(rpmsg_ruart_client);
+ #endif
++#endif

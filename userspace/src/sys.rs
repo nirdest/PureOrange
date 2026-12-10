@@ -104,9 +104,13 @@ pub const SIGTERM: usize = 15;
 
 /// ppoll on fds for POLLIN; returns a bitmask of ready fds' indexes, 0 on timeout, <0 on error
 pub fn poll_in(fds: &[i32], timeout_s: Option<u64>) -> isize {
+    poll_in_ms(fds, timeout_s.map(|s| s * 1000))
+}
+
+pub fn poll_in_ms(fds: &[i32], timeout_ms: Option<u64>) -> isize {
     let mut p = [0u64; 4]; // struct pollfd { int fd; short events, revents; } = 8 bytes
     for (i, &fd) in fds.iter().enumerate() { p[i] = (fd as u32 as u64) | (1u64 << 32); }
-    let ts = timeout_s.map(|s| [s, 0u64]);
+    let ts = timeout_ms.map(|ms| [ms / 1000, ms % 1000 * 1_000_000]);
     let r = sys!(73, p.as_mut_ptr(), fds.len(), ts.as_ref().map_or(core::ptr::null(), |t| t.as_ptr()), 0, 8);
     if r <= 0 { return r; }
     let mut m = 0;

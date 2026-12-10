@@ -1,0 +1,350 @@
+[   3.341] '\r\r\nBroadcast message from root@orangepirv2 (Thu 2026-12-10 00:26:41 UTC):\r\r\n\r\r\nThe system will reboot now!\r\r\n\r\r\n'
+[   3.607] '\x1b[?2004l\r'
+[  10.730] '[  325.309855] BUG: spinlock bad magic on CPU#2, systemd/1\r\n[  325.315202]  lock: reboot_lock+0x0/0x18, .magic: 00000000'
+[  10.738] ', .owner: <none>/-1, .owner_cpu: 0\r\n[  325.323695] CPU: 2 PID: 1 Comm: systemd Tainted: G           O       6.6.63-ky #1'
+[  10.754] '.0.0\r\n[  325.331609] Hardware name: ky x1 orangepi-rv2 board (DT)\r\n[  325.336964] Call Trace:\r\n[  325.339413] [<ffffffff'
+[  10.761] '80006638>] dump_backtrace+0x1c/0x24\r\n[  325.344882] [<ffffffff80f21b9c>] show_stack+0x2c/0x38\r\n[  325.349978] [<ffffffff'
+[  10.769] '80f39684>] dump_stack_lvl+0x3c/0x54\r\n[  325.355438] [<ffffffff80f396b0>] dump_stack+0x14/0x1c\r\n[  325.360538] [<ffffffff'
+[  10.780] '80073b5c>] spin_bug+0x90/0xa0\r\n[  325.365438] [<ffffffff80073c42>] do_raw_spin_lock+0xd6/0x112\r\n[  325.371132] [<fffffff'
+[  10.790] 'f80f43c06>] _raw_spin_lock+0x1a/0x22\r\n[  325.376583] [<ffffffff80ac1de6>] spa_wdt_ping+0x1e/0xec\r\n[  325.381851] [<fffff'
+[  10.800] 'fff80ac0702>] __watchdog_ping+0x44/0x192\r\n[  325.387482] [<ffffffff80ac088a>] watchdog_ping+0x3a/0x46\r\n[  325.392837] [<'
+[  10.811] 'ffffffff80ac1044>] watchdog_ioctl+0x10a/0x5b4\r\n[  325.398438] [<ffffffff80241bd6>] __riscv_sys_ioctl+0x8a/0xb2\r\n[  325.4'
+[  10.822] '04144] [<ffffffff80f3a178>] do_trap_ecall_u+0x116/0x12a\r\n[  325.409848] [<ffffffff80f445f6>] ret_from_exception+0x0/0x6e'
+[  10.825] '\r\n'
+[  10.865] "[  325.447092] systemd-shutdown[1]: Using hardware watchdog 'X1 Watchdog', version 0, device /dev/watchdog0\r\n[  325.4567"
+[  10.875] '44] spa-wdt d4080000.watchdog: use default value!\r\n[  325.462248] systemd-shutdown[1]: Watchdog running with a timeout o'
+[  10.876] 'f 4min 15s.\r\n'
+[  10.926] '[  325.512769] systemd-shutdown[1]: Syncing filesystems and block devices.\r\n'
+[  11.064] '[  325.643425] systemd-shutdown[1]: Sending SIGTERM to remaining processes...\r\n'
+[  11.107] '[  325.690308] systemd-journald[695]: Received SIGTERM from PID 1 (systemd-shutdow).\r\n'
+[  11.201] '[  325.784357] systemd-shutdown[1]: Sending SIGKILL to remaining processes...\r\n'
+[  11.249] '[  325.835360] systemd-shutdown[1]: Unmounting file systems.\r\n'
+[  11.263] "[  325.844592] (sd-remount)[3843]: Remounting '/' read-only with options 'errors=remount-ro,commit=600'.\r\n"
+[  11.312] '[  325.894797] EXT4-fs (mmcblk0p1): re-mounted b615f740-5087-40b8-af5a-0a7ffa0b83f7 ro. Quota mode: none.\r\n'
+[  11.338] '[  325.920329] systemd-shutdown[1]: All filesystems unmounted.\r\n[  325.926112] systemd-shutdown[1]: Deactivating swaps.\r'
+[  11.340] '\n'
+[  11.352] '[  325.931409] systemd-shutdown[1]: All swaps deactivated.\r\n[  325.936743] systemd-shutdown[1]: Detaching loop devices.\r'
+[  11.356] '\n'
+[  11.367] '[  325.949584] systemd-shutdown[1]: All loop devices detached.\r\n[  325.955298] systemd-shutdown[1]: Stopping MD devices.'
+[  11.371] '\r\n'
+[  11.378] '[  325.960906] systemd-shutdown[1]: All MD devices stopped.\r\n[  325.966316] systemd-shutdown[1]: Detaching DM devices.\r\n'
+[  11.389] '[  325.971923] systemd-shutdown[1]: All DM devices detached.\r\n[  325.977463] systemd-shutdown[1]: All filesystems, swaps'
+[  11.399] ', loop devices, MD devices and DM devices detached.\r\n'
+[  11.412] '[  325.998361] systemd-shutdown[1]: Syncing filesystems and block devices.\r\n'
+[  11.432] '[  326.005710] systemd-shutdown[1]: Rebooting.\r\n[  326.010044] [dhd] dhd_reboot_callback: code = 1\r\n[  326.014682] [dhd] dhd_module_cleanup: Enter\r\n[  326.018980] [dhd] sdioh_remove: Enter\r\n'
+[  11.454] '[  326.035571] [dhd] dhdsdio_disconnect : no mutex held\r\n[  326.040685] [dhd] dhdsdio_disconnect : set mutex lock\r\n'
+[  11.463] '[  326.046057] [dhd] [wlan0] dhd_pri_stop : tx queue stopped\r\n[  326.051582] [dhd] [wlan0] dhd_stop : Enter\r\n[  326.0557'
+[  11.474] '47] [dhd] dhd_stop: ######### called for ifidx=0 #########\r\n[  326.062025] [dhd] CFG80211-ERROR) wl_cfg80211_bss_isup : '
+[  11.486] "'cfg bss -C 0' failed: -19\r\n[  326.069760] [dhd] CFG80211-ERROR) wl_cfg80211_bss_isup : NOTE: this ioctl error is normal"
+[  11.497] ' when the BSS has not been created yet.\r\n[  326.081464] [dhd] CFG80211-ERROR) wl_cfg80211_clear_security : wsec clear fa'
+[  11.506] 'iled \r\n[  326.089027] [dhd] CFG80211-ERROR) wl_cfg80211_clear_security : auth clear failed \r\n[  326.096598] [dhd] CFG802'
+[  11.516] '11-ERROR) wl_cfg80211_clear_security : wpa_auth clear failed \r\n[  326.104529] [dhd] CFG80211-ERROR) wl_cfg80211_update_p'
+[  11.518] 'ower_mode : error (-19)\r\n'
+[  11.533] '[  326.111856] [dhd] CFG80211-ERROR) wl_dongle_down : WLC_DOWN error (-19)\r\n[  326.118592] [dhd] dhd_stop: making dhdpub up FALSE\r\n'
+[  11.542] '[  326.123602] [dhd] dhd_tcpack_suppress_set: TCP ACK Suppress mode 1 -> mode 0\r\n[  326.130720] [dhd] dhd_tcpack_suppres'
+[  11.555] 's_set: TCPACK_INFO_MAXNUM=40, TCPDATA_INFO_MAXNUM=40\r\n[  326.138964] [dhd] [wlan0] wl_android_wifi_off :  g_wifi_on=1 fo'
+[  11.560] 'rce_off=1\r\n[  326.145763] [dhd] dhd_bus_devreset: == Power OFF ==\r\n'
+[  11.577] '[  326.155015] [dhd] dhd_bus_stop: making DHD_BUS_DOWN\r\n[  326.160004] [dhd] bcmsdh_oob_intr_unregister: Enter\r\n[  326.1'
+[  11.582] '64969] [dhd] dhd_bus_devreset: making dhdpub up FALSE\r\n[  326.170554] [dhd] dhd_txglom_enable: enable 0\r\n[  326.174959] '
+[  11.594] '[dhd] dhd_bus_devreset: making DHD_BUS_DOWN\r\n[  326.180306] [dhd] wifi_platform_set_power = 0, delay: 10 msec\r\n[  326.18'
+[  11.603] '6127] [dhd] ======== PULL WL_REG_ON(-1) LOW! ========\r\n'
+[  11.623] '[  326.202787] [dhd] wifi_platform_set_power = 0, sleep done: 10 msec\r\n[  326.209036] [dhd] [wlan0] wl_android_wifi_off '
+[  11.630] ': out\r\n[  326.213980] [dhd] [wlan0] dhd_stop : Exit\r\n[  326.218043] [dhd] dhd_get_stats : reboot_in_progress\r\n'
+[  11.640] '[  326.223448] [dhd] dhd_detach: making dhdpub up FALSE\r\n[  326.228494] [dhd] bcmsdh_oob_intr_unregister: Enter\r\n[  326.'
+[  11.653] '233498] [dhd] bcmsdh_oob_intr_unregister: irq is not registered\r\n[  326.239978] [dhd] dhd_wlfc_deinit():4062, Already di'
+[  11.663] 'sabled!\r\n[  326.246828] [dhd] dhd_get_stats : reboot_in_progress\r\n'
+[  11.685] '[  326.267444] [dhd] dhd_detach(): thread:dhd_watchdog_thread_sdio:163 wait for terminate\r\n[  326.275500] [dhd] dhd_deta'
+[  11.695] 'ch(): thread:dhd_watchdog_thread_sdio:163 terminated OK\r\n[  326.283064] [dhd] dhd_detach(): thread:dhd_rxf_sdio:165 wait'
+[  11.708] ' for terminate\r\n[  326.290017] [dhd] dhd_detach(): thread:dhd_rxf_sdio:165 terminated OK\r\n[  326.296531] [dhd] dhd_detac'
+[  11.716] 'h(): thread:dhd_dpc_sdio:164 wait for terminate\r\n[  326.296551] [dhd] dhd_dpc_thread: Unexpected up_cnt 0\r\n[  326.308593'
+[  11.729] '] [dhd] dhd_detach(): thread:dhd_dpc_sdio:164 terminated OK\r\n[  326.315251] [dhd] CFG80211-ERROR) wl_cfg80211_netdev_not'
+[  11.737] 'ifier_call : wrong cfg ptr (00000000764dd2ee)\r\n[  326.324606] [dhd] CFG80211-ERROR) wl_cfg80211_netdev_notifier_call : w'
+[  11.739] 'rong cfg ptr (0000000099380ca9)\r\n'
+[  11.772] '[  326.351437] [dhd] CFG80211-ERROR) wl_delete_all_netinfo : reboot_in_progress\r\n[  326.358663] [dhd] dhd_tcpack_suppres'
+[  11.781] 's_set 397: already set to 0\r\n[  326.364725] [dhd] STATIC-MSG) dhd_wlan_mem_prealloc : section 7, size 0\r\n[  326.371449] '
+[  11.784] '[dhd] dhdsdio_disconnect : mutex is released.\r\n'
+[  11.794] '[  326.377101] [dhd] unregister wifi platform drivers\r\n[  326.381972] [dhd] wifi_platform_bus_enumerate device present 0'
+[  11.807] '\r\n[  326.387872] [dhd] ======== Card detection to remove SDIO card! ========\r\n[  326.394574] [dhd] dhd_module_cleanup: Exit\r\n'
+[  12.052] '[  326.633607] [drm] drm device is not available, no shutdown\r\n'
+[  12.095] '[  326.683511] reboot: Restarting system\r\n'
+[  12.307] '\x00'
+[  12.392] 'sys: 0x200\r\ntry sd...\r\nbm:3\r\n'
+[  12.506] 'j...\r\n'
+[  12.509] '\r\nU-Boot SPL 2022.10ky (Mar 11 2025 - 22:24:18 +0800)\r\n'
+[  12.559] '[   0.169] DDR type LPDDR4X\r\n'
+[  12.574] '[   0.179] lpddr4_silicon_init consume 10ms\r\n[   0.180] Change DDR data rate to 2400MT/s\r\n'
+[  12.911] 'spl: partition error\r\n'
+[  13.201] 'mmc_load_image_raw_sector: mmc block read error\r\n'
+[  13.303] '[   0.901] Boot from fit configuration x1_orangepi-rv2\r\n[   0.903] ## Checking hash(es) for config conf_14 ... OK\r\n[   0'
+[  13.312] '.908] ## Checking hash(es) for Image opensbi ... OK\r\n[   0.913] ## Checking hash(es) for Image uboot ... OK\r\n[   0.918] '
+[  13.315] '## Checking hash(es) for Image fdt_14 ... OK\r\n'
+[  13.362] '[   0.964] \r\n\r\nU-Boot 2022.10ky (Mar 11 2025 - 22:24:18 +0800)\r\n\r\n[   0.966] CPU:   rv64imafdcv\r\n[   0.969] Model: ky x1'
+[  13.376] ' orangepi-rv2 board\r\n[   0.973] DRAM:  DDR size = 2048 MB\r\n[   0.976] DDR size = 2048 MB\r\n[   0.979] DDR size = 2048 MB\r\n[   0.982] 2 GiB\r\n'
+[  13.457] '[   1.057] reset driver probe start \r\n[   1.059] reset driver probe finish \r\n'
+[  13.464] '[   1.067] DCDC_REG1@dcdc1: enabling\r\n[   1.068] DCDC_REG3@dcdc3: enabling\r\n'
+[  13.466] '[   1.074] LDO_REG1@ldo1: enabling\r\n'
+[  13.478] '[   1.078] SWITCH_REG1@switch1: enabling\r\n[   1.079] SWITCH_REG2@pwr-event: enabling\r\n[   1.082] SWITCH_REG3@pwr-int: en'
+[  13.486] 'abling\r\n[   1.086] SWITCH_REG4@rtc-ctrl: enabling\r\n[   1.090] SWITCH_REG5@rtc-event: enabling\r\n[   1.094] SWITCH_REG6@rt'
+[  13.503] 'c-irq: enabling\r\n[   1.097] SWITCH_REG7@power-down: enabling\r\n[   1.101] SWITCH_REG8@reboot-flag: enabling\r\n[   1.106] v'
+[  13.508] 'cc5v-otg-regulator@vcc5v_otg: set 5000000 uV; enabling\r\n[   1.111] vcc3v3-pcie-regulator@vcc3v3_pcie: set 3300000 uV; en'
+[  13.517] 'abling\r\n[   1.117] DDR size = 2048 MB\r\n[   1.123] Core:  417 devices, 30 uclasses, devicetree: board\r\n'
+[  13.533] '[   1.136] WDT:   Started PMIC_WDT with servicing (60s timeout)\r\n[   1.141] WDT:   Started watchdog@D4080000 with servic'
+[  13.542] 'ing (60s timeout)\r\n'
+[  13.544] '[   1.150] MMC:   sdh@d4280000: probe done.\r\n'
+[  13.555] '[   1.156] sdh@d4281000: probe done.\r\n[   1.156] sdh@d4280000: 0, sdh@d4281000: 2\r\n[   1.161] Loading Environment from M'
+[  13.559] 'MC... sdh@d4280000: 74 clk wait timeout(100)\r\n'
+[  13.620] '[   1.231] OK\r\n'
+[  13.637] '[   1.240] Now init Rterm...\r\n[   1.240] pcie prot id = 1, porta_init_done = 0\r\n[   1.244] Now waiting portA resister tu'
+[  13.647] 'ning done...\r\n[   1.248] porta redonly_reg2: 00005d26\r\n[   1.252] pcie_rcal = 0x00005d26\r\n[   1.255] pcie port id = 1, l'
+[  13.658] 'ane num = 2\r\n[   1.259] Now int init_puphy...\r\n[   1.262] waiting pll lock...\r\n[   1.264] Now finish init_puphy....\r\n[  '
+[  13.669] ' 1.268] pcie_dw_x1 pcie@ca400000: Unable to get phy0\r\n[   1.273] pcie_dw_x1 pcie@ca400000: Unable to get phy1\r\n'
+[  14.771] '[   2.379] PCIE-0: Link down\r\n'
+[  14.870] "[   2.469] Found device 'hdmi@c0400500', disp_uc_priv=000000007deb4a70\r\n"
+[  14.979] "[   2.579] HDMI cannot get HPD signal\r\n[   2.579] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
+[  14.987] '   2.586] initialize_console_log_buffer\r\n[   2.590] Have allocated memory for console log buffer\r\n[   2.595] In:    seri'
+[  14.999] 'al\r\n[   2.597] Out:   serial\r\n[   2.599] Err:   serial\r\n[   2.603] Default to 100kHz\r\n'
+[  15.015] '[   2.618] EEPROM: TlvInfo v1 len=38\r\n[   2.618] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.622] Cannot find TLV data: part'
+[  15.025] '#\r\n[   2.626] Cannot find TLV data: serial#\r\n[   2.629] Cannot find TLV data: manufacture_date\r\n[   2.634] Cannot find T'
+[  15.038] 'LV data: manufacturer\r\n[   2.638] Cannot find TLV data: device_version\r\n[   2.642] Cannot find TLV data: sdk_version\r\n'
+[  15.151] '[   2.750] HDMI cannot get HPD signal\r\n[   2.750] display devices not found or not probed yet: -1\r\n[   2.755] All button'
+[  15.160] 's probed successfully\r\n[   2.760] Read PMIC reg ab value f4\r\n[   2.763] Failed to get fastboot key config: -19\r\n[   2.76'
+[  15.166] '7] Net:   RGMII interface\r\n[   2.770] eth0: ethernet@cac80000\r\n[   2.776] Autoboot in 3 seconds\r\n'
+[  15.197] '=> '
+[  15.565] '[   3.173] <INTERRUPT>\r\n=> '
+[  15.581] '[   3.190] setenv po_args po.reboot=950\r\n=> '
+[  15.596] 'setenv slot a\r\n=> '
+[  15.648] 'if test -z "${slot}"; then load mmc 0:1 0x2c200000 /boot/po/slot && env import -t 0x2c200000 ${f'
+[  15.687] 'ilesize}; fi\r\n=> '
+[  15.728] 'load mmc 0:1 ${scriptaddr} /boot/po/${slot}.scr && source ${scri'
+[  15.731] 'ptaddr}; reset\r\n'
+[  15.770] '2246 bytes read in 21 ms (103.5 KiB/s)\r\n[   3.375] ## Executing script at 2c100000\r\n'
+[  15.774] '[   3.383] PO slot=a\r\n'
+[  16.336] "[   3.937] 8497616 bytes read in 539 ms (15 MiB/s)\r\n[   3.939] ## Copying 'kernel' subimage from FIT image at 40000000 ."
+[  16.338] '..\r\n[   3.946] sha256'
+[  16.393] "+    Loading part 0 ... OK\r\n## Copying 'fdt' subimage from FIT image at 40000000 ...\r\n[   3.999] sha256+    Loading part"
+[  16.402] " 253 ... OK\r\n## Copying 'ramdisk' subimage from FIT image at 40000000 ...\r\n[   4.008] sha256"
+[  16.425] "+    Loading part 0 ... OK\r\n## Copying 'tailscale' subimage from FIT image at 40000000 ...\r\n[   4.033] sha256"
+[  16.502] '+    Loading part 0 ... OK\r\n'
+[  16.536] '1536 bytes read in 19 ms (78.1 KiB/s)\r\n'
+[  16.569] '[   4.174] 512 bytes read in 17 ms (29.3 KiB/s)\r\n[   4.176]    Uncompressing Kernel Image\r\n'
+[  16.782] '[   4.384] Moving Image from 0x11000000 to 0x200000, end=7da000\r\n'
+[  16.793] '[   4.395] ## Flattened Device Tree blob at 31000000\r\n[   4.397]    Booting using the fdt blob at 0x31000000\r\n[   4.402]'
+[  16.798] '    Loading Ramdisk to 7d836000, end 7dd8f000 ... OK\r\n'
+[  16.810] '[   4.416]    Loading Device Tree to 000000007d817000, end 000000007d835a22 ... OK\r\n'
+[  17.073] '\r\nStarting kernel ...\r\n\r\nLinux version 6.6.164+ (pureorange@pureorange) (riscv64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #1 SMP @1742264967\r\r\nMachine model: ky x1 orangepi-rv2 board\r\r\nSBI specification v1.0 detected\r\r\nSBI implementation ID=0x1 Version=0x10003\r\r\nSBI IPI extension detected\r\r\nSBI RFENCE extension detected\r\r\nearlycon: sbi0 at I/O '
+[  17.077] "port 0x0 (options '')\r\r\nprintk: bootconsole [sbi0] enabled\r\r\n"
+[  17.281] '[    0.096994] gpio gpiochip0: Static allocation of GPIO base is deprecated, use dynamic allocation.\r\r\n'
+[  17.301] '[    0.121855] ky-regulator ky-regulator@spm8821: DMA mask not set\r\r\n'
+[  17.394] '[    0.204296] pxa2xx-uart d4017000.serial: PM domain power-domain@SPT_PD_BUS will not be powered off\r\r\n'
+[  17.666] '[    0.482597] phy_yt8531_led_fixup in\r\n'
+[  17.671] '[    0.490802] dwc3 c0a00000.dwc3: Configuration mismatch. dr_mode forced to host\r\n'
+[  17.708] '[    0.525535] hci_uart_bcm serial0-0: supply vbat not found, using dummy regulator\r\n'
+[  17.715] '[    0.533258] hci_uart_bcm serial0-0: supply vddio not found, using dummy regulator\r\n'
+[  17.961] '[    0.778675] Kernel memory protection not selected by kernel config.\r\n'
+[  17.967] '[    0.790558] PO-READY uptime=0.78s\r\n'
+[  17.984] 'uname -a\r\n'
+[  18.001] '[    0.818038] brcmfmac mmc1:0001:1: Direct firmware load for brcm/brcmfmac43456-sdio.clm_blob failed with error -2\r\n'
+[  18.059] '[    0.881784] PO-APPS mounted size=1073741824\r\n'
+[  18.067] '[    0.889483] phy_yt8531_led_fixup in\r\n'
+[  18.068] '[    0.893671] phy_yt8531_led_fixup in\r\n'
+[  18.109] '\r\n\r\nBusyBox v1.37.0 (2025-03-18 02:29:27 UTC) built-in shell (ash)\r\n\r\n# uname -a\r\nLinux (none) 6.6.164+ #1 SMP @17422649'
+[  18.170] "67 riscv64\r\n# grep -E '^(MemTotal|MemAvail|MemFree|Cached|Shmem|Slab|SUnrec|KernelStack|Page\r\r\nTables|AnonPages|Unevict|Percpu|Cma|Mlocked|Buffer"
+[  18.185] "s)' /proc/meminfo; free\r\n"
+[  18.192] 'MemTotal:        2033108 kB\r\nMemFree:         1989488 kB\r\nMemAvailable:    1980744 kB\r\nBuffers:            1352 kB\r\nCach'
+[  18.202] 'ed:            14776 kB\r\nUnevictable:       14788 kB\r\nMlocked:               0 kB\r\nAnonPages:           304 kB\r\nShmem:  '
+[  18.215] '               0 kB\r\nSlab:              10608 kB\r\nSUnreclaim:         9716 kB\r\nKernelStack:        2112 kB\r\nPageTables: '
+[  18.223] '         444 kB\r\nPercpu:              576 kB\r\n              total        used        free      shared  buff/cache   avai'
+[  18.234] 'lable\r\nMem:        2033108       26180     1989892           0       17036     1981156\r\nSwap:             0           0 '
+[  18.235] '          0\r\n# cat /proc/uptime\r\n1.01 6.75\r\n# '
+[  18.261] 'cat /sys/class/thermal/thermal_z'
+[  18.276] 'one*/temp\r\n52000\r\n51000\r\n# dmesg | tail -3\r\n'
+[  18.293] '<6>[    0.982404] hub 1-1:1.0: USB hub found\r\n<6>[    0.986143] hub 1-1:1.0: 4 ports detected\r\n<6>[    1.064868] usb 2-1: new SuperSpeed USB device number 2 using xhci-hcd\r\n# ls /sys/class/net\r\n'
+[  18.318] "wlan0  lo     eth1   eth0\r\n# dmesg | grep -iE 'usb|mt7601|fir[    1.136692] PO-WLAN dev=wlan0 uptime=1.13s\r\n"
+[  18.323] "mware|cfg80211|ehci' | tail -15\r\n"
+[  18.337] '<6>[    0.490417] ky-x1-combphy c0b10000.phy: USB3 PHY init lfps thres 3\r\n<6>[    0.499318] xhci-hcd xhci-hcd.0.auto: ne'
+[  18.346] 'w USB bus registered, assigned bus number 1\r\n<6>[    0.499604] xhci-hcd xhci-hcd.0.auto: new USB bus registered, assigne'
+[  18.355] 'd bus number 2\r\n<6>[    0.499620] xhci-hcd xhci-hcd.0.auto: Host supports USB 3.0 SuperSpeed\r\n<6>[    0.500305] hub 1-0:'
+[  18.366] "1.0: USB hub found\r\n<6>[    0.500613] usb usb2: We don't know the algorithms for LPM for this host, disabling LPM.\r\n<6>["
+[  18.378] '    0.501005] hub 2-0:1.0: USB hub found\r\n<6>[    0.501480] ky-usb3-hub soc:usb3hub@0: v1.0.2\r\n<6>[    0.522398] ky-usb3'
+[  18.387] '-hub soc:usb3hub@0: onboard usb hub driver probed, hub configured\r\n<6>[    0.762644] usb 1-1: new high-speed USB device '
+[  18.397] 'number 2 using xhci-hcd\r\n<4>[    0.818038] brcmfmac mmc1:0001:1: Direct firmware load for brcm/brcmfmac43456-sdio.clm_bl'
+[  18.408] 'ob failed with error -2\r\n<6>[    0.938581] brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM4345/9 wl0: Feb 11 2020 11:54:5'
+[  18.418] '1 version 7.45.96.61 (be7af2d@shgit) (r745790) FWID 01-a41d86bd es7.c5.n4.a3\r\n<6>[    0.982404] hub 1-1:1.0: USB hub fou'
+[  18.432] 'nd\r\n<6>[    1.064868] usb 2-1: new SuperSpeed USB device number 2 using xhci-hcd\r\n<6>[    1.126896] hub 2-1:1.0: USB hub'
+[  18.437] ' found\r\n# '
+[  18.526] '[    1.339557] PO-WPA start\r\n[    1.342206] PO-WPA pmk ready\r\n'
+[  18.562] '[    1.379250] PO-WPA connect sent (hint)\r\n'
+[  18.736] '[    1.542764] PO-DHCP port authorized, asking now\r\n[    1.542775] PO-WPA associated\r\n[    1.542806] PO-WPA authorized\r\n'
+[  18.778] '[    1.596740] PO-NET ip=<lan>.2 uptime=1.59s\r\n'
+[metrics]
+node_cpu_seconds_total{cpu="0",mode="user"} 0.00
+node_cpu_seconds_total{cpu="0",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="0",mode="system"} 0.26
+node_cpu_seconds_total{cpu="0",mode="idle"} 1.13
+node_cpu_seconds_total{cpu="0",mode="iowait"} 0.00
+node_cpu_seconds_total{cpu="0",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="0",mode="softirq"} 0.05
+node_cpu_seconds_total{cpu="0",mode="steal"} 0.00
+node_cpu_seconds_total{cpu="1",mode="user"} 0.00
+node_cpu_seconds_total{cpu="1",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="1",mode="system"} 0.04
+node_cpu_seconds_total{cpu="1",mode="idle"} 2.07
+node_cpu_seconds_total{cpu="1",mode="iowait"} 0.06
+node_cpu_seconds_total{cpu="1",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="1",mode="softirq"} 0.00
+node_cpu_seconds_total{cpu="1",mode="steal"} 0.00
+node_cpu_seconds_total{cpu="2",mode="user"} 0.00
+node_cpu_seconds_total{cpu="2",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="2",mode="system"} 0.56
+node_cpu_seconds_total{cpu="2",mode="idle"} 1.60
+node_cpu_seconds_total{cpu="2",mode="iowait"} 0.00
+node_cpu_seconds_total{cpu="2",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="2",mode="softirq"} 0.00
+node_cpu_seconds_total{cpu="2",mode="steal"} 0.00
+node_cpu_seconds_total{cpu="3",mode="user"} 0.01
+node_cpu_seconds_total{cpu="3",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="3",mode="system"} 0.06
+node_cpu_seconds_total{cpu="3",mode="idle"} 2.09
+node_cpu_seconds_total{cpu="3",mode="iowait"} 0.00
+node_cpu_seconds_total{cpu="3",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="3",mode="softirq"} 0.00
+node_cpu_seconds_total{cpu="3",mode="steal"} 0.00
+node_cpu_seconds_total{cpu="4",mode="user"} 0.00
+node_cpu_seconds_total{cpu="4",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="4",mode="system"} 0.08
+node_cpu_seconds_total{cpu="4",mode="idle"} 2.06
+node_cpu_seconds_total{cpu="4",mode="iowait"} 0.00
+node_cpu_seconds_total{cpu="4",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="4",mode="softirq"} 0.00
+node_cpu_seconds_total{cpu="4",mode="steal"} 0.00
+node_cpu_seconds_total{cpu="5",mode="user"} 0.00
+node_cpu_seconds_total{cpu="5",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="5",mode="system"} 0.01
+node_cpu_seconds_total{cpu="5",mode="idle"} 2.15
+node_cpu_seconds_total{cpu="5",mode="iowait"} 0.00
+node_cpu_seconds_total{cpu="5",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="5",mode="softirq"} 0.00
+node_cpu_seconds_total{cpu="5",mode="steal"} 0.00
+node_cpu_seconds_total{cpu="6",mode="user"} 0.00
+node_cpu_seconds_total{cpu="6",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="6",mode="system"} 0.03
+node_cpu_seconds_total{cpu="6",mode="idle"} 2.12
+node_cpu_seconds_total{cpu="6",mode="iowait"} 0.00
+node_cpu_seconds_total{cpu="6",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="6",mode="softirq"} 0.00
+node_cpu_seconds_total{cpu="6",mode="steal"} 0.00
+node_cpu_seconds_total{cpu="7",mode="user"} 0.00
+node_cpu_seconds_total{cpu="7",mode="nice"} 0.00
+node_cpu_seconds_total{cpu="7",mode="system"} 0.02
+node_cpu_seconds_total{cpu="7",mode="idle"} 2.11
+node_cpu_seconds_total{cpu="7",mode="iowait"} 0.01
+node_cpu_seconds_total{cpu="7",mode="irq"} 0.00
+node_cpu_seconds_total{cpu="7",mode="softirq"} 0.00
+node_cpu_seconds_total{cpu="7",mode="steal"} 0.00
+node_intr_total 19729
+node_context_switches_total 24478
+node_memory_MemTotal_bytes 2081902592
+node_memory_MemAvailable_bytes 2028781568
+po_uptime_seconds 2.21
+node_load1 0.00
+node_load5 0.00
+node_load15 0.00
+node_thermal_zone_temp{type="cluster0_thermal",zone="0"} 50.000
+node_thermal_zone_temp{type="cluster1_thermal",zone="1"} 49.000
+node_cpu_scaling_frequency_hertz{cpu="0"} 1600000000
+node_cpu_scaling_frequency_hertz{cpu="1"} 1600000000
+node_cpu_scaling_frequency_hertz{cpu="2"} 1600000000
+node_cpu_scaling_frequency_hertz{cpu="3"} 1600000000
+node_cpu_scaling_frequency_hertz{cpu="4"} 1600000000
+node_cpu_scaling_frequency_hertz{cpu="5"} 1228800000
+node_cpu_scaling_frequency_hertz{cpu="6"} 1228800000
+node_cpu_scaling_frequency_hertz{cpu="7"} 1228800000
+node_network_receive_bytes_total{device="eth0"} 0
+node_network_transmit_bytes_total{device="eth0"} 0
+node_network_receive_bytes_total{device="eth1"} 0
+node_network_transmit_bytes_total{device="eth1"} 0
+node_network_receive_bytes_total{device="lo"} 0
+node_network_transmit_bytes_total{device="lo"} 0
+node_network_receive_bytes_total{device="wlan0"} 9888
+node_network_transmit_bytes_total{device="wlan0"} 10545
+
+[  19.585] '[    1.920967] PO-SSH login root from <lan>.3\r\n[    2.095128] PO-SSH login root from <lan>.3\r\n[    2.387248] PO-SSH login root from <lan>.3\r\n'
+[  20.137] '[    2.957718] PO-SSH login root from <lan>.3\r\n'
+[  20.200] '[    3.021202] PO-TIME 2026-12-10T00:26:58Z uptime=3.01s\r\n'
+[  20.777] '[    3.586815] PO-DHCP cached address unanswered, discover\r\n[    3.592385] PO-DHCP tx discover 0\r\n'
+[  21.780] '[    4.597037] PO-DHCP tx discover 1\r\n'
+[  22.277] '[    5.096222] PO-DHCP tx discover 2\r\n'
+[  22.846] '[    5.665500] PO-TS ip=<cgnat> uptime=5.65s\r\n'
+[  23.281] '[    6.100900] PO-DHCP tx discover 3\r\n'
+[  23.826] '[    6.643593] PO-DHCP offer after discovers=04\r\n'
+[  23.917] '[    6.736278] PO-NET ip=<lan>.11 uptime=6.72s\r\n'
+[  62.640] '[   45.460685] PO-SSH login root from <lan>.3\r\n'
+[  62.662] 'Terminated\r\nTerminated\r\n'
+[  62.778] '[   45.592532] reboot: Restarting system\r\n'
+[  62.983] '\x00'
+[  63.070] 'sys: 0x200\r\ntry sd...\r\nbm:3\r\n'
+[  63.177] 'j...\r\n\r\nU-Boot SPL 2022.10ky (Mar 11 2025 - 22:24:18 +0800)\r\n'
+[  63.228] '[   0.160] DDR type LPDDR4X\r\n'
+[  63.248] '[   0.170] lpddr4_silicon_init consume 10ms\r\n[   0.171] Change DDR data rate to 2400MT/s\r\n'
+[  63.581] 'spl: partition error\r\n'
+[  63.875] 'mmc_load_image_raw_sector: mmc block read error\r\n'
+[  63.971] '[   0.892] Boot from fit configuration x1_orangepi-rv2\r\n[   0.894] ## Checking hash(es) for config conf_14 ... OK\r\n[   0'
+[  63.977] '.899] ## Checking hash(es) for Image opensbi ... OK\r\n[   0.904] ## Checking hash(es) for Image uboot ... OK\r\n[   0.910] '
+[  63.979] '## Checking hash(es) for Image fdt_14 ... OK\r\n'
+[  64.030] '[   0.955] \r\n\r\nU-Boot 2022.10ky (Mar 11 2025 - 22:24:18 +0800)\r\n\r\n[   0.958] CPU:   rv64imafdcv\r\n[   0.960] Model: ky x1'
+[  64.040] ' orangepi-rv2 board\r\n[   0.964] DRAM:  DDR size = 2048 MB\r\n[   0.968] DDR size = 2048 MB\r\n[   0.970] DDR size = 2048 MB\r'
+[  64.041] '\n[   0.973] 2 GiB\r\n'
+[  64.120] '[   1.048] reset driver probe start \r\n[   1.050] reset driver probe finish \r\n'
+[  64.132] '[   1.058] DCDC_REG1@dcdc1: enabling\r\n[   1.060] DCDC_REG3@dcdc3: enabling\r\n'
+[  64.133] '[   1.065] LDO_REG1@ldo1: enabling\r\n'
+[  64.143] '[   1.069] SWITCH_REG1@switch1: enabling\r\n[   1.070] SWITCH_REG2@pwr-event: enabling\r\n[   1.074] SWITCH_REG3@pwr-int: en'
+[  64.153] 'abling\r\n[   1.077] SWITCH_REG4@rtc-ctrl: enabling\r\n[   1.081] SWITCH_REG5@rtc-event: enabling\r\n[   1.085] SWITCH_REG6@rt'
+[  64.172] 'c-irq: enabling\r\n[   1.089] SWITCH_REG7@power-down: enabling\r\n[   1.093] SWITCH_REG8@reboot-flag: enabling\r\n[   1.098] v'
+[  64.173] 'cc5v-otg-regulator@vcc5v_otg: set 5000000 uV; enabling\r\n[   1.103] vcc3v3-pcie-regulator@vcc3v3_pcie: set 3300000 uV; en'
+[  64.182] 'abling\r\n[   1.109] DDR size = 2048 MB\r\n[   1.114] Core:  417 devices, 30 uclasses, devicetree: board\r\n'
+[  64.201] '[   1.127] WDT:   Started PMIC_WDT with servicing (60s timeout)\r\n[   1.132] WDT:   Started watchdog@D4080000 with servic'
+[  64.206] 'ing (60s timeout)\r\n'
+[  64.207] '[   1.141] MMC:   '
+[  64.211] 'sdh@d4280000: probe done.\r\n'
+[  64.225] '[   1.147] sdh@d4281000: probe done.\r\n[   1.148] sdh@d4280000: 0, sdh@d4281000: 2\r\n[   1.152] Loading Environment from MMC... sdh@d4280000: 74 clk wait timeout(100)\r\n'
+[  64.295] '[   1.223] OK\r\n'
+[  64.304] '[   1.231] Now init Rterm...\r\n[   1.231] pcie prot id = 1, porta_init_done = 0\r\n[   1.235] Now waiting portA resister tu'
+[  64.314] 'ning done...\r\n[   1.240] porta redonly_reg2: 00005d47\r\n[   1.243] pcie_rcal = 0x00005d47\r\n[   1.246] pcie port id = 1, l'
+[  64.327] 'ane num = 2\r\n[   1.250] Now int init_puphy...\r\n[   1.253] waiting pll lock...\r\n[   1.256] Now finish init_puphy....\r\n[  '
+[  64.334] ' 1.259] pcie_dw_x1 pcie@ca400000: Unable to get phy0\r\n[   1.264] pcie_dw_x1 pcie@ca400000: Unable to get phy1\r\n'
+[  65.523] '[   2.370] PCIE-0: Link down\r\n'
+[  65.530] "[   2.459] Found device 'hdmi@c0400500', disp_uc_priv=000000007deb4a70\r\n"
+[  65.645] "[   2.569] HDMI cannot get HPD signal\r\n[   2.569] ky_display_init: device 'dpu@c0340000' display won't probe (ret=-1)\r\n["
+[  65.651] '   2.576] initialize_console_log_buffer\r\n[   2.580] Have allocated memory for console log buffer\r\n[   2.585] In:    seri'
+[  65.662] 'al\r\n[   2.587] Out:   serial\r\n[   2.589] Err:   serial\r\n[   2.593] Default to 100kHz\r\n'
+[  65.684] '[   2.608] EEPROM: TlvInfo v1 len=38\r\n[   2.608] valid ethaddr: xx:xx:xx:xx:xx:xx\r\n[   2.612] Cannot find TLV data: part'
+[  65.694] '#\r\n[   2.616] Cannot find TLV data: serial#\r\n[   2.619] Cannot find TLV data: manufacture_date\r\n[   2.624] Cannot find T'
+[  65.704] 'LV data: manufacturer\r\n[   2.628] Cannot find TLV data: device_version\r\n[   2.632] Cannot find TLV data: sdk_version\r\n'
+[  65.814] '[   2.740] HDMI cannot get HPD signal\r\n[   2.740] display devices not found or not probed yet: -1\r\n[   2.745] All button'
+[  65.824] 's probed successfully\r\n[   2.750] Read PMIC reg ab value f4\r\n[   2.753] Failed to get fastboot key config: -19\r\n[   2.75'
+[  65.835] '7] Net:   RGMII interface\r\n[   2.760] eth0: ethernet@cac80000\r\n[   2.765] Autoboot in 3 seconds\r\n'
+[  68.904] '[   5.769] starting USB...\r\n[   5.769] Bus ehci1@c0980100: ehci_x1_ci ehci1@c0980100: ehci_mv_probe Enter ... \r\n[   5.779] mv_usb_phy usbphy1@c09c0000: x1-ci-usb-phy-probe: Enter...\r\n[   5.784] ehci_x1_ci ehci1@c0980100: ehci-x1-ci: init hccr c0980100 and hcor c0980140 hc_length 64\r\n[   5.807] USB EHCI 1.00\r\n[   5.807] Bus dwc3@c0a00000: No USB maximum speed specified. Using super speed\r\n[   5.819] mv_usb_phy usb2phy@0xc0a30000: x1-ci-usb-phy-probe: Enter...\r\n[   5.823] x1_combphy phy@c0b10000: USB3 PHY init.\r\n[   5.827] dwc3-generic-host dwc3@c0a00000: this is a DesignWare USB3 DRD Core\r\n'
+[  69.319] '[   6.244] Register 2000140 NbrPorts 2\r\nStarting the controller\r\n[   6.247] USB XHCI 1.10\r\n[   6.249] scanning bus ehci1'
+[  69.321] '@c0980100 for devices... '
+[  70.458] '1 USB Device(s) found\r\n'
+[  70.461] '[   7.392] scanning bus dwc3@c0a00000 for devices... '
+[  71.982] '4 USB Device(s) found\r\n'
+[  71.989] '[   8.915]        scanning usb for storage devices... 0 Storage Device(s) found\r\n[   8.919] \r\nDevice 0: unknown device\r\n'
+[  72.034] '[   8.965] switch to partitions #0, OK\r\n[   8.965] mmc0 is current device\r\n'
+[  72.059] '[   8.983] Scanning mmc 0:1...\r\n'
+[  72.157] '[   9.086] Found U-Boot script /boot/boot.scr\r\n'
+[  72.190] '[   9.113] 2544 bytes read in 14 ms (176.8 KiB/s)\r\n[   9.115] ## Executing script at 2c100000\r\n[   9.119] Boot script lo'
+[  72.193] 'aded from mmc 0\r\n'
+[  72.214] '[   9.146] 228 bytes read in 11 ms (19.5 KiB/s)\r\n'
+[  73.662] '[  10.558] 22794183 bytes read in 1398 ms (15.5 MiB/s)\r\n'
+[  75.757] '[  12.687] 34558464 bytes read in 2113 ms (15.6 MiB/s)\r\n'
+[  75.807] '[  12.734] 112811 bytes read in 31 ms (3.5 MiB/s)\r\n[  12.736] Moving Image from 0x11000000 to 0x200000, end=238c000\r\n'
+[  75.829] '[  12.753] ## Loading init Ramdisk from Legacy Image at 21000000 ...\r\n[  12.756]    Image Name:   uInitrd\r\n[  12.759]   '
+[  75.842] ' Image Type:   RISC-V Linux RAMDisk Image (gzip compressed)\r\n[  12.766]    Data Size:    22794119 Bytes = 21.7 MiB\r\n[  1'
+[  75.843] '2.770]    Load Address: 00000000\r\n[  12.774]    Entry Point:  00000000\r\n   Verifying Checksum ... '
+[  75.947] 'OK\r\n'
+[  75.955] '[  12.882] ## Flattened Device Tree blob at 31000000\r\n[  12.884]    Booting using the fdt blob at 0x31000000\r\n'
+[  76.074] '[  12.994]    Loading Ramdisk to 7c7d2000, end 7dd8ef87 ... '
+[  76.076] 'OK\r\n'
+[  76.085] '[  13.012]    Loading Device Tree to 000000007c74e000, end 000000007c7d1fff ... OK\r\n'
+[  76.327] '\r\nStarting kernel ...\r\n\r\n'
