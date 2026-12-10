@@ -51,7 +51,7 @@ Images are device-neutral. Secrets exist in plaintext only inside the container 
 
 ## Board facts that cost time to learn
 - Safety never depends on what is typed over UART: a late stop key once turned `setenv` into `ssetenv` (m7-ssetenv). `uart.py` sends Ctrl-C first; recovery settings (WDT open timeout, panic reboot) are in the kernel.
-- U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
+- U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. That 3 s comes from the env U-Boot actually loads: the SD card at 0x60000, 16 KiB, one copy. The NOR env (`mtd3`, bootdelay 0) is not read. The SD card also carries a bootinfo and an FSBL copy before partition 1 (ADR 0037). Read-only backups are in `~/.config/pureorange/bootloader-backup/`. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
 - The SD card is `mmc 0:1`. `boot_targets` tries `usb0` first.
 - U-Boot arms two 60 s watchdogs (PMIC and `watchdog@d4080000`) "with servicing"; they do not reset a hung PureOrange kernel.
 - Our recovery nets (M2d): the SoC WDT runs from driver probe (patch 0002). The kernel pings it until `/init` starts `busybox watchdog` (15 s), or for at most 30 s (`WATCHDOG_OPEN_TIMEOUT`, built in, so it holds whatever command line arrives). After that, `/init` reboots on `po.reboot`; it freezes the feeder first, so a wedged `reboot -f` still ends in a WDT reset. Only a hang before the WDT driver probes (~0.6 s) still needs a human.
