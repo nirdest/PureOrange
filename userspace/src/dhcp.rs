@@ -115,6 +115,21 @@ pub fn authorized(m: &[u8], ifi: i32) -> bool {
     false
 }
 
+/// carrier state of interface `ifi` from the last RTM_NEWLINK among these messages (IFF_LOWER_UP)
+pub fn carrier(m: &[u8], ifi: i32) -> Option<bool> {
+    let (mut o, mut r) = (0, None);
+    while o + 32 <= m.len() {
+        let len = u32::from_le_bytes([m[o], m[o + 1], m[o + 2], m[o + 3]]) as usize;
+        if len < 32 || o + len > m.len() { break; }
+        let idx = i32::from_le_bytes([m[o + 20], m[o + 21], m[o + 22], m[o + 23]]);
+        if u16::from_le_bytes([m[o + 4], m[o + 5]]) == 16 && idx == ifi {
+            r = Some(u32::from_le_bytes([m[o + 24], m[o + 25], m[o + 26], m[o + 27]]) & 0x10000 != 0);
+        }
+        o += (len + 3) & !3;
+    }
+    r
+}
+
 /// an RTM_DELADDR notification for `ip` on interface `ifi` among these netlink messages
 pub fn lost(m: &[u8], ifi: i32, ip: [u8; 4]) -> bool {
     let mut o = 0;
@@ -204,6 +219,23 @@ mod tests {
         m[16] = 46;
         assert!(!authorized(&m, 3));
         assert!(!authorized(&m[..25], 3));
+    }
+
+    #[test]
+    fn carrier_event() {
+        // nlmsghdr (RTM_NEWLINK 16), ifinfomsg: family, pad, type, index 2, flags
+        let mut m = [0u8; 32];
+        m[..4].copy_from_slice(&32u32.to_le_bytes());
+        m[4] = 16;
+        m[20] = 2;
+        m[24..28].copy_from_slice(&0x11043u32.to_le_bytes());
+        assert_eq!(carrier(&m, 2), Some(true));
+        assert_eq!(carrier(&m, 3), None);
+        m[24..28].copy_from_slice(&0x1003u32.to_le_bytes());
+        assert_eq!(carrier(&m, 2), Some(false));
+        m[4] = 20; // RTM_NEWADDR
+        assert_eq!(carrier(&m, 2), None);
+        assert_eq!(carrier(&m[..31], 2), None);
     }
 
     #[test]
@@ -410,7 +442,7 @@ mod run {
         let evfd = sys::socket(16, sys::SOCK_RAW | sys::SOCK_CLOEXEC | 0o4000, 0); // + SOCK_NONBLOCK
         let mut snl = [0u8; 12];
         snl[0] = 16; // AF_NETLINK
-        snl[8] = 0x10;
+        snl[8] = 0x11; // + RTMGRP_LINK: a cable's carrier, the wired twin of PORT_AUTHORIZED
         sys::bind(evfd, &snl);
         // nl80211 PORT_AUTHORIZED: ask the moment the station can pass frames, not on the 1 s grid
         let mlme = nl::run::nl80211().map_or(-1, |(fd, _)| if nl::run::join_mlme(fd) { fd } else { -1 });
@@ -431,6 +463,7 @@ mod run {
         let (mut st, mut lease, mut due, mut wait, mut tries) = (0u8, Lease::default(), 0u64, 1u64, 0u32);
         if cached != [0; 4] { st = 4; }
         let mut xid = 0u32;
+        let mut up = false;
         loop {
             let now = sys::now();
             if now >= due {
@@ -476,6 +509,18 @@ mod run {
             if w > 0 && w & 4 != 0 {
                 let mut e = [0u8; 2048];
                 let n = sys::read(evfd, &mut e);
+                // Ethernet link up (autonegotiation ends ~4.5 s after boot): ask now, the cached
+                // address first; on Wi-Fi PORT_AUTHORIZED above is the later, right moment
+                if n > 0 && ifname[0] != b'w' {
+                    if let Some(c) = carrier(&e[..n as usize], ifi) {
+                        if c && !up && (st == 0 || st == 4) {
+                            sys::kmsg(b"PO-DHCP ", b"carrier up, asking now");
+                            tries = 0; due = 0;
+                            if cached != [0; 4] { st = 4; }
+                        }
+                        up = c;
+                    }
+                }
                 // our bound address deleted by someone else (not us: we zero cur first): start over now
                 if n > 0 && (st == 2 || st == 3) && cur != [0; 4] && lost(&e[..n as usize], ifi, cur) {
                     sys::kmsg(b"PO-DHCP ", b"address dropped, ask for it again");
