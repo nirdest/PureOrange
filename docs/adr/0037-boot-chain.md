@@ -1,6 +1,6 @@
 # 0037. The vendor boot chain, and how PureOrange could boot without UART
 
-- Status: proposed (facts measured; every persistent change below waits for the owner's approval)
+- Status: superseded in part by ADR 0042 (options 1 and 2 implemented after the owner widened the limits, 2026-12-10)
 - Date: 2026-12-10
 
 ## Context

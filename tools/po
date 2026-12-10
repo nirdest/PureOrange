@@ -74,5 +74,7 @@ try)    # trial-boot the inactive slot; promote it only if it boots, joins Wi-Fi
         else    echo "slot $new failed the health gate; active slot stays ${cur:-none}" >&2; exit 1; fi ;;
 boot)   shift; exec python3 tools/uart.py "$@" ;;
 soak)   shift; exec python3 tools/soak.py "$@" ;;     # N reboots PO -> PO, then stock
+auto)   shift; exec python3 tools/auto.py "$@" ;;     # N unattended boots via the SD env try-once flag (ADR 0042)
+sd-env) shift; exec python3 tools/sdenv.py "$@" ;;   # the U-Boot env on the SD card: show / apply board/sd-env.txt / restore (ADR 0042)
 *)      echo "usage: $0 image|build|shell|deploy [a|b]|secrets|secrets-set KEY|release vX|pull vX|try|boot [label]|soak [N]" >&2; exit 2 ;;
 esac

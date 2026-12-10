@@ -55,6 +55,13 @@ class Uart:
                 return time.monotonic() - self.t0
         return None
 
+    def reset(self):
+        """Ctrl-C first: at a continuation prompt ("> ", an unclosed quote) a bare reset is
+        only more text, and U-Boot stays at the prompt (po-once test, 2026-12-10)"""
+        self.s.sendall(b"\x03")
+        time.sleep(0.2)
+        self.send("reset")
+
     def send(self, line):
         # paced: a long line sent in one burst lost its middle (UART RX overrun, tr-download)
         b = line.encode() + b"\r"
@@ -88,7 +95,7 @@ def type_boot(u, slot=None, args=""):
     for i, line in enumerate(cmds):
         u.send(line)
         if i < len(cmds) - 1 and not u.wait(b"=> ", 30):   # the last one boots
-            u.send("reset")                            # lost sync: back to stock, never a prompt
+            u.reset()                            # lost sync: back to stock, never a prompt
             return False
     return True
 
@@ -153,10 +160,10 @@ def main():
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     t = {}
     t["spl"] = u.wait(b"U-Boot SPL", 360)   # a hung stock shutdown: its WDT fires late
-    t["autoboot"] = u.wait(b"Autoboot in", 30)
-    t["prompt"] = u.wait(b"=> ", 10, poke=STOP)
+    # stop keys from the SPL banner on: with bootdelay=0 U-Boot checks for one only once (ADR 0042)
+    t["prompt"] = u.wait(b"=> ", 30, poke=STOP)
     if not t["prompt"]:              # U-Boot may still have stopped: never leave it at a prompt
-        u.send("reset")
+        u.reset()
         sys.exit(f"no U-Boot prompt; sent reset; see {log}")
     args = os.environ.get("PO_ARGS", "")              # e.g. po.nowdt
     if measure:

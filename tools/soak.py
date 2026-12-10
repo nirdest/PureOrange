@@ -27,8 +27,8 @@ for i in range(n + 1):
     if i == n:                                     # done: let autoboot go to stock
         r["stock"] = stock_back(); runs.append(r)
         break
-    if not u.wait(b"Autoboot in", 30) or not u.wait(b"=> ", 10, poke=STOP):
-        u.send("reset")                            # never leave U-Boot sitting at a prompt
+    if not u.wait(b"=> ", 30, poke=STOP):   # stop keys from SPL on: bootdelay may be 0 (ADR 0042)
+        u.reset()                            # never leave U-Boot sitting at a prompt
         r["fail"] = "no prompt"; runs.append(r); continue
     if not type_boot(u, os.environ.get("PO_SLOT"), os.environ.get("PO_ARGS", "")):   # PO_SLOT: soak a trial slot
         r["fail"] = "u-boot sync"; runs.append(r); continue

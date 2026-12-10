@@ -1,0 +1,6 @@
+bootcmd=run po_once; run distro_bootcmd;run autoboot; echo "run autoboot"
+bootdelay=0
+po_once=mmc dev 0; if run po_flag; then run po_go; fi
+po_flag=mmc read 0x2c200000 0x8000 1 && setexpr.l po_f *0x2c200000 && test "${po_f}" = "31544f50"
+po_go=mw.l 0x2c200000 0 1; if mmc write 0x2c200000 0x8000 1; then echo "PO once: flag cleared"; setenv po_args po.auto; run po_slot; fi
+po_slot=if load mmc 0:1 0x2c200000 /boot/po/slot && env import -t 0x2c200000 ${filesize} && load mmc 0:1 ${scriptaddr} /boot/po/${slot}.scr; then source ${scriptaddr}; fi

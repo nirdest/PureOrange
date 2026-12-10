@@ -1,8 +1,8 @@
 # AGENTS.md — rules for humans and agents working on PureOrange
 
 ## Hard safety rules (never break these)
-1. **Never write to SPI-NOR** (`/dev/mtd*`). Never run `saveenv` in U-Boot. The vendor FSBL, OpenSBI and U-Boot stay as shipped.
-2. **Do not modify the stock boot path.** That means `/boot/boot.scr`, `boot.cmd`, `orangepiEnv.txt`, `Image`, `uInitrd` and `dtb/`. Experimental artifacts live only in `/boot/po/` (A/B FIT slots with per-slot scripts, ADR 0008, 0012) and are booted one-shot over UART (`tools/po boot`).
+1. **Never write to SPI-NOR** (`/dev/mtd*`), OTP or eFuses. Never run `saveenv` in U-Boot. The vendor FSBL, OpenSBI and U-Boot in the NOR stay as shipped. The SD-card U-Boot env at 0x60000 changes only through `tools/po sd-env` (CRC, read-back, backup; ADR 0042).
+2. **Never brick the board.** Since 2026-12-10 the owner treats the stock OS on the SD card and the NVMe files as expendable, so experiments may change them (ADR 0042). What must survive every experiment is a way back: the UART stop in U-Boot, and an unarmed reset that boots a working system. PureOrange artifacts live in `/boot/po/` (A/B FIT slots with per-slot scripts, ADR 0008, 0012); they boot one-shot over UART (`tools/po boot`) or unattended through the try-once flag (`tools/po auto`).
 3. **Do not touch user data:** `/mnt` (NVMe) holds other projects. PureOrange may use only `/mnt/pureorange/` (owner's OK, 2026-12-07). The stock Ubuntu, SSH (Tailscale), the UART bridge and the recovery path must keep working after every experiment.
 4. **No secrets or access details in git.** That covers IPs, hostnames, passwords, Wi-Fi credentials and keys. Put them in `local.env` (gitignored); future secrets go through SOPS/age (ROADMAP M5).
 5. **Ask the user before every reboot or power-affecting action** unless they have pre-approved a batch. Warm reboots hang about 1 in 4 times on the stock stack, and only a human can power-cycle the board.
@@ -38,6 +38,8 @@ tools/po pull vX   # the board downloads release vX (>= v0.4.1, signed for that 
 tools/po try       # trial-boot the inactive slot; promote it after READY + NET + SSH login
 tools/po boot X    # one-shot boot of the active slot, probes, back to stock; log in results/uart/
 tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock
+tools/po auto N    # N unattended boots via the SD try-once flag, timed from the first BootROM byte (ADR 0042)
+tools/po sd-env show|apply|restore  # the SD U-Boot env: board/sd-env.txt merged in, CRC, read-back
 tools/po apps-setup [MiB]  # once per board: the SD apps region (ADR 0027), an immutable file on stock
 tests/recovery-ap.sh [slot]  # hardware test of the recovery AP; run it for every userspace change
 tests/containers.sh [slot] # container host gate (ADR 0032): rootless podman, native + amd64/arm64 images, no block devices, LAN blocked; INSTALL=1 unpacks out/apps/rt.tar into /apps/rt first
@@ -51,7 +53,7 @@ Images are device-neutral. Secrets exist in plaintext only inside the container 
 
 ## Board facts that cost time to learn
 - Safety never depends on what is typed over UART: a late stop key once turned `setenv` into `ssetenv` (m7-ssetenv). `uart.py` sends Ctrl-C first; recovery settings (WDT open timeout, panic reboot) are in the kernel.
-- U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`); autoboot waits 3 s. That 3 s comes from the env U-Boot actually loads: the SD card at 0x60000, 16 KiB, one copy. The NOR env (`mtd3`, bootdelay 0) is not read. The SD card also carries a bootinfo and an FSBL copy before partition 1 (ADR 0037). Read-only backups are in `~/.config/pureorange/bootloader-backup/`. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
+- U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`). The env U-Boot actually loads is on the SD card at 0x60000, 16 KiB, one copy; ours has `bootdelay=0` and the try-once hook (ADR 0042), so the bench sends the stop key from the SPL banner on. U-Boot's console line limit is ~256 characters, and at a `> ` continuation prompt only Ctrl-C helps. The NOR env (`mtd3`, bootdelay 0) is not read. The SD card also carries a bootinfo and an FSBL copy before partition 1 (ADR 0037). Read-only backups are in `~/.config/pureorange/bootloader-backup/`. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
 - The SD card is `mmc 0:1`. `boot_targets` tries `usb0` first.
 - U-Boot arms two 60 s watchdogs (PMIC and `watchdog@d4080000`) "with servicing"; they do not reset a hung PureOrange kernel.
 - Our recovery nets (M2d): the SoC WDT runs from driver probe (patch 0002). The kernel pings it until `/init` starts `busybox watchdog` (15 s), or for at most 30 s (`WATCHDOG_OPEN_TIMEOUT`, built in, so it holds whatever command line arrives). After that, `/init` reboots on `po.reboot`; it freezes the feeder first, so a wedged `reboot -f` still ends in a WDT reset. Only a hang before the WDT driver probes (~0.6 s) still needs a human.
