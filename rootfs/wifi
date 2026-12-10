@@ -9,8 +9,8 @@ log() { read up _ < /proc/uptime; echo "PO-$1 uptime=${up}s" > /dev/kmsg; }
 stop() { killall -q wpasta wpaap dhcpd blerecover; [ -n "${hp:-}" ] && kill $hp; hp=; [ -n "${dp:-}" ] && kill $dp; dp=
 	# wpaap stops the AP and switches wlan0 back to station on SIGTERM; wpasta does the switch too
 	for i in 1 2 3 4 5 6 7 8 9 10; do pidof wpaap > /dev/null || break; sleep 0.2; done; ip addr flush dev $wl; }
-station() {
-	stop; [ -s /run/wifi.conf ] && conf=/run/wifi.conf
+station() {   # "first": nothing to stop yet (saves four execs before wpasta)
+	[ "${1:-}" = first ] || stop; [ -s /run/wifi.conf ] && conf=/run/wifi.conf
 	wpasta $conf &   # Rust; the firmware runs the station handshake (ADR 0033)
 	dhcpc $wl & dp=$!   # Rust DHCP client (ADR 0033)
 }
@@ -39,7 +39,7 @@ for i in $(seq 400); do [ -e /sys/class/net/$wl ] && break; sleep 0.05; done   #
 log "WLAN dev=$wl"; ip link set $wl up
 down=0 mode=sta t=0
 # po.ap (test only): open the access point at once
-if grep -q po.ap /proc/cmdline; then ap; mode=ap; else station; fi
+if grep -q po.ap /proc/cmdline; then ap; mode=ap; else station first; fi
 while sleep 5; do
 	t=$((t + 5))
 	if [ $mode = sta ]; then

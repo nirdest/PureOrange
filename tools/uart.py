@@ -10,7 +10,7 @@ usage: tools/po boot [label] [settle_s measure_s]
 env: PO_SSH, PO_UART (local.env), PO_FINAL, PO_ARGS (appended to bootargs), PO_SLOT, PO_WAIT, PO_IPFILE
 With settle/measure: boot with a longer po.reboot, wait settle_s, run rootfs/measure for measure_s.
 """
-import os, re, socket, subprocess, sys, time
+import select, os, re, socket, subprocess, sys, time
 
 PROBES = ["uname -a", "grep -E '^(MemTotal|MemAvail|MemFree|Cached|Shmem|Slab|SUnrec|KernelStack|PageTables|AnonPages|Unevict|Percpu|Cma|Mlocked|Buffers)' /proc/meminfo; free", "cat /proc/uptime",
           "cat /sys/class/thermal/thermal_zone*/temp", "dmesg | tail -3", "ls /sys/class/net",
@@ -118,13 +118,21 @@ def e2e_finish(job, t_kernel, out, wait=20):
 
 def e2e_child(ip):
     t0, tries = time.monotonic(), []
-    while time.monotonic() < t0 + 60:
+    socks = []   # a fresh non-blocking SYN every 100 ms, each alive 1 s: sequential 0.3 s
+    while time.monotonic() < t0 + 60:   # timeouts quantised the result to ~0.3 s
         t = time.monotonic()
-        try:
-            socket.create_connection((ip, 22), timeout=0.3).close()
-        except OSError:
+        k = socket.socket(); k.setblocking(False); k.connect_ex((ip, 22)); socks.append((t, k))
+        for st, k in [x for x in socks if t - x[0] > 1]:
+            k.close(); socks.remove((st, k))
+        _, w, _ = select.select([], [k for _, k in socks], [], 0.1)
+        ok = [k for k in w if k.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0]
+        if not ok:
+            for k in w:
+                socks = [x for x in socks if x[1] is not k]; k.close()
             time.sleep(max(0, 0.1 - (time.monotonic() - t)))
             continue
+        for _, k in socks: k.close()
+        socks = []
         r = subprocess.run(["ssh", "-o", "UserKnownHostsFile=board/known_hosts", "-o", "StrictHostKeyChecking=yes",
                             "-o", "BatchMode=yes", "-o", "ConnectTimeout=2", f"root@{ip}",
                             "cat /proc/sys/kernel/random/boot_id"], capture_output=True, stdin=subprocess.DEVNULL)

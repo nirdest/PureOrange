@@ -24,6 +24,12 @@ The two paths end at the same moment, so fixing either one alone gained only 0.0
 - Tailscale comes up as before (`PO-TS` at 5.7 s in the test boot).
 - **Known slow case.** The first PureOrange boot after a *stock* reboot sometimes gets no answer to the hinted CONNECT. It then sees status 16, and DHCP after association is 2 s slow: 6.7 s to an address, 1 of 10 in this soak. Boots after a PureOrange `reboot -f` don't show it. The likeliest cause is the access point still holding the stock OS's station state; that is not verified.
 
+## Addendum (same day)
+- **Start order.** `/init` now starts `/bin/wifi` before it brings eth0 up, which takes 40 ms of PHY setup. On its first start, `/bin/wifi` skips `stop()`, which saves four execs before `wpasta`. Address median: 1.16 s → 1.05 s.
+- **The probe was too coarse.** The e2e probe opened its TCP attempts one after another, each with a 0.3 s timeout, so the result moved in steps of about 0.3 s. It now starts a non-blocking connect every 100 ms, keeps each one for 1 s, and takes the first that succeeds.
+- Result with both: soak 5 gives **1.41 s median** from kernel start to the verified SSH command, max 1.70 s. The address comes at about 1.0 s, TCP connects 0.1–0.2 s later, and the SSH handshake plus the command take 0.2–0.28 s, Mac ssh client included.
+- Earlier numbers in ADR 0036 and above came from the sequential probe, which ran slower by about 0.1 s on average.
+
 ## Evidence
 `results/measurements.jsonl`, 2026-12-10:
 - soak3 async only: `/init` 0.74 s;

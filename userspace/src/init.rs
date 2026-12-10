@@ -95,18 +95,19 @@ pub fn main(envp: &[*const u8]) -> i32 {
         let f = sys::open(k, sys::O_WRONLY | sys::O_CLOEXEC, 0);
         if f >= 0 { sys::write_all(f, v); sys::close(f); }
     }
-    let e = sys::open(b"/sys/class/net/eth0\0", sys::O_RDONLY | sys::O_CLOEXEC, 0);
-    if e >= 0 {
-        sys::close(e);
-        wait(spawn(&[b"/bin/ip\0", b"link\0", b"set\0", b"eth0\0", b"up\0"], env));
-        spawn(&[b"/bin/dhcpc\0", b"eth0\0", b"100\0"], env);
-    }
     // SSH needs no address: listen now, reachable as soon as DHCP completes (respawned below)
     let mut sshd = spawn(&[b"/bin/sshd\0"], env);
     let mut sshd_next = 0u64;
     // GET /cgi-bin/metrics (M6); CGI runs unprivileged
     spawn(&[b"/bin/httpd\0", b"-p\0", b"9100\0", b"-h\0", b"/www\0", b"-u\0", b"65534:65534\0"], env);
     spawn(&[b"/bin/wifi\0"], env); // station, falling back to the recovery access point (P5)
+    // after Wi-Fi: bringing eth0 up takes 40 ms of PHY setup, and Wi-Fi is the uplink
+    let e = sys::open(b"/sys/class/net/eth0\0", sys::O_RDONLY | sys::O_CLOEXEC, 0);
+    if e >= 0 {
+        sys::close(e);
+        wait(spawn(&[b"/bin/ip\0", b"link\0", b"set\0", b"eth0\0", b"up\0"], env));
+        spawn(&[b"/bin/dhcpc\0", b"eth0\0", b"100\0"], env);
+    }
     if sys::open(b"/bin/ts\0", sys::O_RDONLY | sys::O_CLOEXEC, 0) >= 0 { spawn(&[b"/bin/ts\0"], env); } // Tailscale (P3)
     let shell = |env: &[*const u8]| spawn(&[b"/bin/setsid\0", b"cttyhack\0", b"sh\0"], env);
     let mut sh = shell(env);
