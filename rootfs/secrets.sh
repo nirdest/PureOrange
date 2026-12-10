@@ -26,6 +26,8 @@ openssl kdf -keylen 32 -kdfopt digest:SHA1 -kdfopt "pass:$ap" -kdfopt salt:PureO
 # BLE recovery key (ADR 0023): same passphrase, own salt, slow KDF (the request is offline-guessable)
 openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "pass:$ap" -kdfopt "salt:PureOrange BLE recovery" \
 	-kdfopt iter:600000 PBKDF2 | tr -d ':\n' | tr A-F a-f > $SEC/ble.key
+# optional: the password of the container services (rootfs/services runs only if it is set)
+sed -n 's/^APPS_PASS=//p' $SEC/env | base64 -d > $SEC/apps.pass
 # optional: Tailscale auth key (rootfs/ts runs only if it is non-empty)
 sed -n 's/^TS_AUTHKEY=//p' $SEC/env | base64 -d > $SEC/ts.key
 get SSH_HOST_KEY > $SEC/host_key

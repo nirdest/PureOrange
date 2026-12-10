@@ -1,0 +1,31 @@
+#!/bin/sh
+# Services in containers (ADR 0048): Transmission and an SMB share of its downloads, rootless
+# podman as uid 1000 from /apps/rt (ADR 0032), data in /apps/rt/home/po. Both need APPS_PASS
+# (user "po": Transmission RPC on 9091, SMB on 445); without it nothing starts. Images are two
+# apk installs on Alpine riscv64, built on the board once. podman restarts a dead container.
+log() { read up _ < /proc/uptime; echo "PO-SVC $* uptime=${up}s" > /dev/kmsg; }
+[ -x /apps/rt/usr/bin/podman ] || exit 0
+[ -s /etc/apps.pass ] || { log "no APPS_PASS (tools/po secrets-set APPS_PASS): services off"; exit 0; }
+until ip route | grep -q ^default; do sleep 1; done
+# uid 1000 answers clients from the published ports only: everything else it sends to the LAN or
+# the tailnet stays prohibited (ADR 0031). Table 52 first: tailnet clients answer via tailscale0
+for p in 9091 445; do
+	ip rule add pref 97 uidrange 1000-1000 ipproto 6 sport $p lookup 52 2>/dev/null
+	ip rule add pref 98 uidrange 1000-1000 ipproto 6 sport $p lookup main 2>/dev/null
+done
+echo 445 > /proc/sys/net/ipv4/ip_unprivileged_port_start   # pasta binds 445 as uid 1000; 22 stays root's
+P=$(cat /etc/apps.pass)
+image() { app podman image exists po/$1 </dev/null && return; printf 'FROM docker.io/library/alpine:3.22\nRUN apk add --no-cache %s\n' "$2" \
+	> /apps/rt/tmp/$1.cf && app podman build -q -t po/$1 -f /tmp/$1.cf /tmp </dev/null >/dev/null || { log "$1 image build failed"; return 1; }; }
+mkdir -p /apps/rt/home/po/downloads /apps/rt/home/po/transmission && chown 1000:1000 /apps/rt/home/po/downloads /apps/rt/home/po/transmission
+image transmission transmission-daemon && app podman run -d --replace --name transmission --restart=always \
+	-p 9091:9091 -p 51413:51413 -p 51413:51413/udp -v /home/po/transmission:/config -v /home/po/downloads:/downloads \
+	po/transmission transmission-daemon -f -g /config -w /downloads -t -u po -v "$P" -a '*' </dev/null >/dev/null \
+	&& log "transmission up" || log "transmission failed"
+# smbd runs as the container's root (uid 1000 outside): force user keeps every file owned like
+# Transmission's; SMB2+ only, no guest, no NetBIOS
+image samba samba && app podman run -d --replace --name samba --restart=always -p 445:445 \
+	-v /home/po/downloads:/downloads -e P="$P" po/samba sh -c '
+	printf "[global]\nserver min protocol = SMB2_10\nmap to guest = never\ndisable netbios = yes\nsmb ports = 445\nload printers = no\n[downloads]\npath = /downloads\nread only = no\nvalid users = po\nforce user = root\n" > /etc/samba/smb.conf
+	adduser -D -H po; printf "%s\n%s\n" "$P" "$P" | smbpasswd -a -s po >/dev/null; unset P
+	exec smbd -F --no-process-group --debug-stdout' </dev/null >/dev/null && log "samba up" || log "samba failed"

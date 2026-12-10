@@ -133,6 +133,7 @@ pub fn main(envp: &[*const u8]) -> i32 {
         spawn(&[b"/bin/dhcpc\0", b"eth0\0", b"100\0"], env);
     }
     if sys::open(b"/bin/ts\0", sys::O_RDONLY | sys::O_CLOEXEC, 0) >= 0 { spawn(&[b"/bin/ts\0"], env); } // Tailscale (P3)
+    spawn(&[b"/bin/services\0"], env); // Transmission and SMB in containers (ADR 0048)
     let shell = |env: &[*const u8]| spawn(&[b"/bin/setsid\0", b"cttyhack\0", b"sh\0"], env);
     let mut sh = shell(env);
 

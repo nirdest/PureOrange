@@ -27,13 +27,14 @@ if [ ! -x $RV/busybox ]; then
 		-e 's/set_loop(&d, argv\[0\], offset, 0, flags)/set_loop(\&d, argv[0], offset, opt_S ? xatoull(opt_S) : 0, flags)/' \
 		$S/bb/util-linux/losetup.c
 	[ $(grep -c opt_S $S/bb/util-linux/losetup.c) = 3 ] || { echo "losetup -S patch did not apply"; exit 1; }
-	# ip rule ... uidrange A-B, ipproto N, dport N (FRA_UID_RANGE, FRA_IP_PROTO, FRA_DPORT_RANGE;
-	# as numbers 20, 22, 24: the cross headers predate them): the app sandbox's network policy (ADR 0031)
+	# ip rule ... uidrange A-B, ipproto N, sport N, dport N (FRA_UID_RANGE, FRA_IP_PROTO,
+	# FRA_SPORT_RANGE, FRA_DPORT_RANGE; as numbers 20, 22, 23, 24: the cross headers predate them):
+	# the app sandbox's network policy (ADR 0031); sport lets published services answer (ADR 0048)
 	R=$S/bb/networking/libiproute/iprule.c
-	sed -i -e 's/"type\\0""help\\0"$/"type\\0""help\\0""uidrange\\0""ipproto\\0""dport\\0"/' \
-		-e 's/ARG_type, ARG_help,$/ARG_type, ARG_help, ARG_uidrange, ARG_ipproto, ARG_dport,/' \
-		-e 's/^\t\t} else if (key == ARG_nat ||$/\t\t} else if (key == ARG_uidrange) {\n\t\t\tstruct { uint32_t start, end; } u;\n\t\t\tNEXT_ARG();\n\t\t\tif (sscanf(*argv, "%u-%u", \&u.start, \&u.end) != 2)\n\t\t\t\tinvarg_1_to_2(*argv, "uidrange");\n\t\t\taddattr_l(\&req.n, sizeof(req), 20, \&u, sizeof(u));\n\t\t} else if (key == ARG_ipproto) {\n\t\t\tuint8_t pr;\n\t\t\tNEXT_ARG();\n\t\t\tpr = get_u32(*argv, "ipproto");\n\t\t\taddattr_l(\&req.n, sizeof(req), 22, \&pr, 1);\n\t\t} else if (key == ARG_dport) {\n\t\t\tstruct { uint16_t start, end; } p;\n\t\t\tNEXT_ARG();\n\t\t\tp.start = p.end = get_u32(*argv, "dport");\n\t\t\taddattr_l(\&req.n, sizeof(req), 24, \&p, sizeof(p));\n&/' $R
-	[ $(grep -cE 'uidrange|ipproto|dport' $R) = 8 ] || { echo "ip rule uidrange/ipproto/dport patch did not apply"; exit 1; }
+	sed -i -e 's/"type\\0""help\\0"$/"type\\0""help\\0""uidrange\\0""ipproto\\0""dport\\0""sport\\0"/' \
+		-e 's/ARG_type, ARG_help,$/ARG_type, ARG_help, ARG_uidrange, ARG_ipproto, ARG_dport, ARG_sport,/' \
+		-e 's/^\t\t} else if (key == ARG_nat ||$/\t\t} else if (key == ARG_uidrange) {\n\t\t\tstruct { uint32_t start, end; } u;\n\t\t\tNEXT_ARG();\n\t\t\tif (sscanf(*argv, "%u-%u", \&u.start, \&u.end) != 2)\n\t\t\t\tinvarg_1_to_2(*argv, "uidrange");\n\t\t\taddattr_l(\&req.n, sizeof(req), 20, \&u, sizeof(u));\n\t\t} else if (key == ARG_ipproto) {\n\t\t\tuint8_t pr;\n\t\t\tNEXT_ARG();\n\t\t\tpr = get_u32(*argv, "ipproto");\n\t\t\taddattr_l(\&req.n, sizeof(req), 22, \&pr, 1);\n\t\t} else if (key == ARG_dport) {\n\t\t\tstruct { uint16_t start, end; } p;\n\t\t\tNEXT_ARG();\n\t\t\tp.start = p.end = get_u32(*argv, "dport");\n\t\t\taddattr_l(\&req.n, sizeof(req), 24, \&p, sizeof(p));\n\t\t} else if (key == ARG_sport) {\n\t\t\tstruct { uint16_t start, end; } p;\n\t\t\tNEXT_ARG();\n\t\t\tp.start = p.end = get_u32(*argv, "sport");\n\t\t\taddattr_l(\&req.n, sizeof(req), 23, \&p, sizeof(p));\n&/' $R
+	[ $(grep -cE 'uidrange|ipproto|dport|sport' $R) = 10 ] || { echo "ip rule uidrange/ipproto/sport/dport patch did not apply"; exit 1; }
 	for c in STATIC LONG_OPTS BUSYBOX FEATURE_INSTALLER INCLUDE_SUSv2 \
 		ASH FEATURE_SH_MATH ASH_OPTIMIZE_FOR_SIZE ASH_INTERNAL_GLOB ASH_ECHO ASH_PRINTF ASH_TEST \
 		ASH_JOB_CONTROL ASH_CMDCMD FEATURE_EDITING FEATURE_TAB_COMPLETION CTTYHACK SETSID \
