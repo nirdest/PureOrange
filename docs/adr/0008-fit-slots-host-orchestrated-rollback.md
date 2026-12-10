@@ -1,6 +1,6 @@
 # 0008. A/B FIT slots in /boot/po with host-orchestrated trial and rollback
 
-- Status: accepted. It supersedes the boot mechanics of 0002; the safety rules of 0002 still hold.
+- Status: accepted. It supersedes the boot mechanics of 0002; the safety rules of 0002 still hold. Superseded in part by ADR 0042: an unattended `po.auto` boot does not return to stock.
 - Date: 2026-12-05
 
 ## Context

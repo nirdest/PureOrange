@@ -40,6 +40,7 @@ tools/po boot X    # one-shot boot of the active slot, probes, back to stock; lo
 tools/po soak N    # N consecutive PureOrange boots (never through stock), then stock
 tools/po auto N    # N unattended boots via the SD try-once flag, timed from the first BootROM byte (ADR 0042)
 tools/po sd-env show|apply|restore  # the SD U-Boot env: board/sd-env.txt merged in, CRC, read-back
+tools/po stock     # leave PureOrange for stock (try-once flag cleared)
 tools/po apps-setup [MiB]  # once per board: the SD apps region (ADR 0027), an immutable file on stock
 tests/recovery-ap.sh [slot]  # hardware test of the recovery AP; run it for every userspace change
 tests/containers.sh [slot] # container host gate (ADR 0032): rootless podman, native + amd64/arm64 images, no block devices, LAN blocked; INSTALL=1 unpacks out/apps/rt.tar into /apps/rt first
@@ -54,6 +55,8 @@ Images are device-neutral. Secrets exist in plaintext only inside the container 
 ## Board facts that cost time to learn
 - Safety never depends on what is typed over UART: a late stop key once turned `setenv` into `ssetenv` (m7-ssetenv). `uart.py` sends Ctrl-C first; recovery settings (WDT open timeout, panic reboot) are in the kernel.
 - U-Boot stop string is `s` (`AUTOBOOT_STOP_STR`). The env U-Boot actually loads is on the SD card at 0x60000, 16 KiB, one copy; ours has `bootdelay=0` and the try-once hook (ADR 0042), so the bench sends the stop key from the SPL banner on. U-Boot's console line limit is ~256 characters, and at a `> ` continuation prompt only Ctrl-C helps. The NOR env (`mtd3`, bootdelay 0) is not read. The SD card also carries a bootinfo and an FSBL copy before partition 1 (ADR 0037). Read-only backups are in `~/.config/pureorange/bootloader-backup/`. `reboot uboot` from Linux also lands in the U-Boot shell (vendor `ky_reboot`).
+- Try-once flag (ADR 0042): `POT1` at SD sector 0x8000. U-Boot clears it and boots the active slot with `po.auto`; a healthy `po.auto` boot re-arms it (`PO-AUTO armed`) and never returns to stock by itself. Every bench tool clears it first (`uart.reboot_any`, `tools/po need_stock`), so the bench always ends in stock. Arm by hand from stock: `printf POT1 | sudo dd of=/dev/mmcblk0 bs=512 seek=32768 && sync`.
+- The Tailscale squashfs is `/boot/po/<slot>.ts` beside the FIT (ADR 0043); `/bin/ts` mounts the stock root through a read-only loop device (loop2; the apps region is loop0, the image loop1).
 - The SD card is `mmc 0:1`. `boot_targets` tries `usb0` first.
 - U-Boot arms two 60 s watchdogs (PMIC and `watchdog@d4080000`) "with servicing"; they do not reset a hung PureOrange kernel.
 - Our recovery nets (M2d): the SoC WDT runs from driver probe (patch 0002). The kernel pings it until `/init` starts `busybox watchdog` (15 s), or for at most 30 s (`WATCHDOG_OPEN_TIMEOUT`, built in, so it holds whatever command line arrives). After that, `/init` reboots on `po.reboot`; it freezes the feeder first, so a wedged `reboot -f` still ends in a WDT reset. Only a hang before the WDT driver probes (~0.6 s) still needs a human.

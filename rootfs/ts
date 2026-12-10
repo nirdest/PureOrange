@@ -7,12 +7,14 @@ until ip route | grep -q ^default; do sleep 1; done
 # quiet: while offline every try prints "send failed" and the shell reports the timeout
 until (timeout 15 ntpd -n -q -p 162.159.200.1 -p 216.239.35.0) >/dev/null 2>&1; do sleep 2; done
 log "TIME $(date -u +%FT%TZ)"
-# the binary lives in a read-only squashfs beside the slot's FIT on the SD card (ADR 0043): the
-# partition is mounted read-only without journal replay, the image is hashed through the loop
-# device that will be mounted (no window to swap it), and pages come in as they are used
+# the binary lives in a read-only squashfs beside the slot's FIT on the SD card (ADR 0043). The
+# partition is mounted through a read-only loop device: ext4 cleans up orphan inodes even on a
+# ro mount of a writable device, and this is the stock (recovery) root. The image is hashed
+# through the loop device that will be mounted (no window to swap it); pages come in as used
 slot=$(sed -n 's/.*po\.slot=\([ab]\).*/\1/p' /proc/cmdline)
 fail() { log "TS $*"; exit 1; }
-mkdir -p /sd /opt/ts && mount -t ext4 -o ro,noload,nodev,nosuid,noexec /dev/mmcblk0p1 /sd || fail "no SD partition"
+mkdir -p /sd /opt/ts && losetup -r /dev/loop2 /dev/mmcblk0p1 \
+	&& mount -t ext4 -o ro,noload,nodev,nosuid,noexec /dev/loop2 /sd || fail "no SD partition"
 losetup -r /dev/loop1 /sd/boot/po/$slot.ts || fail "no image for slot '$slot'"
 [ "$(sha256sum < /dev/loop1 | cut -c1-64)" = "$(cat /lib/ts.sha256)" ] || { losetup -d /dev/loop1; fail "image sha256 mismatch"; }
 mount -t squashfs -o ro /dev/loop1 /opt/ts || fail "squashfs mount failed"

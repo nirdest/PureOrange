@@ -11,7 +11,7 @@ Since ADR 0038 the FIT has carried a 5 MB zstd squashfs holding tailscaled. U-Bo
 - **What stays in the FIT.** The FIT's tailscale layer keeps only `/bin/ts` and `/lib/ts.sha256`.
 - **Which slot.** `po.cmd` passes `po.slot=${slot}`.
 - **Mount sequence in `/bin/ts`**, after DHCP and NTP:
-  1. Mount the SD partition with `ro,noload,nodev,nosuid,noexec`.
+  1. Mount the SD partition through a read-only loop device (`ro,noload,nodev,nosuid,noexec`). A `ro` mount of the writable partition would still let ext4 clean up orphan inodes on the stock root.
   2. Attach the slot's image to a read-only loop device.
   3. Hash the loop device itself, so nothing can swap the file between the check and the mount. The hash must equal the one in the FIT.
   4. Mount the squashfs.
@@ -28,6 +28,6 @@ Since ADR 0038 the FIT has carried a 5 MB zstd squashfs holding tailscaled. U-Bo
   | First BootROM byte → kernel | 4.18 s | **3.77 s** |
   | First BootROM byte → SSH command | 5.46 s | **5.10 s** median (5.22 s max) |
 
-- **Small cost after kernel start:** kernel start → SSH went from 1.26 s to 1.33 s. It is within the spread of earlier runs and is not yet explained.
+- **No cost after kernel start:** `tools/po soak 10` gives kernel start → SSH command 1.23 s median (v0.18.0: 1.22 s), 10/10. The 1.33 s in the `auto` run was spread between runs; `/bin/ts` starts only after DHCP and NTP. `dmesg` shows the stock root mounted `ro without journal` and no orphan cleanup.
 - **Tailscale timing:** `PO-TS ip=` at 5.9 s uptime.
 - **Compatibility:** releases before this one have no `ts.sqfs`. `pull` fetches it only when the signed `SHA256SUMS` lists it, and `install_slot` treats it as optional, so pulling an older tag still installs a working slot.
