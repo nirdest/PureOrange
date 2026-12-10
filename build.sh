@@ -71,16 +71,18 @@ cp $O/.config config
 # start 4-aligned, and the kernel skips zeros.
 lz4 -9 -BI -B6 --no-frame-crc -qf Image Image.lz4
 zstd -19 -T1 -qf initrd.cpio -o initrd.zst && truncate -s %512 initrd.zst
-# Tailscale layer (ADR 0038): an uncompressed cpio holding /bin/ts and a zstd squashfs that
-# /bin/ts mounts; the kernel copies 5 MB instead of unpacking 25 MB before /init
+# Tailscale: a zstd squashfs shipped beside the FIT as /boot/po/<slot>.ts (ADR 0043), so U-Boot
+# no longer reads and hashes 5 MB on every boot. The FIT layer keeps /bin/ts and the image's
+# sha256, which /bin/ts checks against the loop device before mounting it
 rm -rf ts.d && mkdir ts.d && cp /work/rv/tailscaled ts.d/ && ln -s tailscaled ts.d/tailscale
 # timestamps: SOURCE_DATE_EPOCH (exported above) sets them all; -processors 1: byte-stable
 mksquashfs ts.d ts.sqfs -noappend -quiet -all-root -no-xattrs -no-progress -comp zstd -Xcompression-level 19 -processors 1
 rm -r ts.d && touch -c -d @$KERNEL_EPOCH ts.sqfs
-$O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/tailscale.list > tailscale.cpio && truncate -s %512 tailscale.cpio && rm ts.sqfs
+sha256sum < ts.sqfs | cut -c1-64 > ts.sha256 && touch -c -d @$KERNEL_EPOCH ts.sha256
+$O/usr/gen_init_cpio -t $KERNEL_EPOCH /src/rootfs/tailscale.list > tailscale.cpio && truncate -s %512 tailscale.cpio && rm ts.sha256
 # one FIT per slot: kernel + initrd + dtb, each sha256-checked by bootm; SOURCE_DATE_EPOCH
 # pins its timestamp
 cp /src/board/po.its . && mkimage -q -f po.its po.itb && rm po.its
 mkimage -q -A riscv -O linux -T script -C none -d /src/board/po.cmd po.scr
-sha256sum Image initrd.cpio Image.lz4 initrd.zst tailscale.cpio rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
+sha256sum Image initrd.cpio Image.lz4 initrd.zst tailscale.cpio ts.sqfs rv2.dtb po.itb po.scr config > SHA256SUMS   # no pipe: set -e sees a failure
 cat SHA256SUMS

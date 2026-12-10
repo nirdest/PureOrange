@@ -42,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir dist && cp out/po.itb out/po.scr release/SHA256SUMS release/SHA256SUMS.sig dist/   # out/ is root-owned
+          mkdir dist && cp out/po.itb out/po.scr out/ts.sqfs release/SHA256SUMS release/SHA256SUMS.sig dist/   # out/ is root-owned
           cd dist && gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
             --notes "Device-neutral PureOrange image; byte-identical on amd64 CI and the arm64 maintainer build. Verify: ssh-keygen -Y verify -f release/allowed_signers -I pureorange-release -n pureorange-$GITHUB_REF_NAME -s SHA256SUMS.sig < SHA256SUMS" \
-            po.itb po.scr SHA256SUMS SHA256SUMS.sig
+            po.itb po.scr ts.sqfs SHA256SUMS SHA256SUMS.sig

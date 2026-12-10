@@ -1,5 +1,5 @@
-# P3 layer (ADR 0038): Tailscale (extra-small box: tailscaled and the CLI in one binary) in a
-# zstd squashfs that /bin/ts mounts, and its start script
+# P3 layer: the start script and the sha256 of the Tailscale squashfs (extra-small box:
+# tailscaled and the CLI in one binary), which lives beside the FIT as /boot/po/<slot>.ts (ADR 0043)
 dir /lib 0755 0 0
-file /lib/ts.sqfs /src/out/ts.sqfs 0444 0 0
+file /lib/ts.sha256 /src/out/ts.sha256 0444 0 0
 file /bin/ts ${PO_SRC}/rootfs/ts 0755 0 0

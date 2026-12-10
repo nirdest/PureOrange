@@ -7,7 +7,8 @@
 # printing them all held kernel start -> SSH command at 3.7 s, without them 2.15 s (ADR 0036).
 # driver_async_probe: Ethernet (0.27 s of PHY setup) and the SD/SDIO hosts (0.17 s) probe beside
 # the other initcalls; /bin/apps and /bin/wifi wait for their devices (ADR 0038).
-setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=5 printk.time=1 driver_async_probe=x1_emac,sdhci-ky ${po_args}
+# po.slot: /bin/ts finds the slot's Tailscale image beside the FIT (ADR 0043)
+setenv bootargs earlycon=sbi console=ttyS0,115200 loglevel=5 printk.time=1 driver_async_probe=x1_emac,sdhci-ky po.slot=${slot} ${po_args}
 echo "PO slot=${slot}"
 setenv ok 0
 # imxtract checks each part's sha256 (verify defaults to on) and sets filesize. booti sizes
