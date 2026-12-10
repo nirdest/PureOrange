@@ -21,12 +21,14 @@ join() {
 	sudo -n nmcli con delete po-test > /dev/null; sudo -n rm -f /run/po.pw
 	[ -n \"\$home\" ] && sudo -n nmcli --wait 30 con up \"\$home\" > /dev/null 2>&1 || true"
 }
+# no phone, no test: say so instead of dying silently in a failed substitution under set -e
+ssh -o BatchMode=yes -o ConnectTimeout=5 "$PO_PHONE" true 2>/dev/null || { echo "FAIL: phone unreachable over USB ($PO_PHONE)"; wait || true; exit 1; }
 seen=
 for i in $(seq 60); do
 	ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$PO_PHONE" 'sudo -n iw dev wlan0 scan 2>/dev/null | grep -q "SSID: PureOrange$"' && { seen=1; break; }
 	sleep 5
 done
-[ -n "$seen" ] || echo "phone: PureOrange not seen"
+[ -n "$seen" ] || { echo "FAIL: phone did not see PureOrange"; wait || true; exit 1; }
 wrong=$(echo "not-the-recovery-psk" | join); echo "wrong passphrase: $wrong"
 right=$(join < ~/.config/pureorange/recovery-psk); echo "recovery passphrase: $right"
 wait || true
