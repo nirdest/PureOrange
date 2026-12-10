@@ -39,7 +39,6 @@ impl<'a> W<'a> {
     pub fn u32(&mut self, v: u32) -> &mut Self { self.raw(&v.to_be_bytes()) }
     pub fn raw(&mut self, s: &[u8]) -> &mut Self { self.b[self.n..self.n + s.len()].copy_from_slice(s); self.n += s.len(); self }
     pub fn str(&mut self, s: &[u8]) -> &mut Self { self.u32(s.len() as u32).raw(s) }
-    pub fn done(&self) -> &[u8] { &self.b[..self.n] }
 }
 
 /// does a comma-separated name-list contain `name`
